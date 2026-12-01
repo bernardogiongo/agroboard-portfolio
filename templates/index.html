@@ -1,0 +1,2174 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR" x-data="agroboard()" x-init="init()">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgroBoard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/dayjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/locale/pt-br.min.js"></script>
+  <script>dayjs.locale('pt-br')</script>
+  <style>
+    :root {
+      --bg-base:        #080f08;
+      --bg-surface:     #0f1a0f;
+      --bg-elevated:    #162616;
+      --bg-hover:       #1e3a1e;
+      --border-subtle:  #1e341e;
+      --border-default: #2d4a2d;
+      --border-active:  #4ade80;
+      --green-primary:  #22c55e;
+      --text-primary:   #e8f0e8;
+      --text-secondary: #8aaa8a;
+      --text-muted:     #4b7a4b;
+    }
+    [x-cloak] { display: none !important; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg-base); color: var(--text-primary); }
+
+    /* Cards */
+    .card { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 12px; }
+    .card-dark { background: #111e11; border: 1px solid var(--border-subtle); border-radius: 8px; }
+
+    /* Badges */
+    .badge-verde    { background: #1e4a1e; color: #4ade80; }
+    .badge-amarelo  { background: #3a2e00; color: #facc15; }
+    .badge-vermelho { background: #3a0f0f; color: #f87171; }
+    .badge-azul     { background: #0f2040; color: #60a5fa; }
+
+    /* Inputs */
+    .input { background: #0d180d; border: 1px solid var(--border-default); color: var(--text-primary); border-radius: 8px; padding: 9px 12px; width: 100%; font-size: 14px; font-family: inherit; transition: border-color .15s; }
+    .input:focus { outline: none; border-color: var(--border-active); }
+    .input::placeholder { color: var(--text-muted); }
+
+    /* Buttons */
+    .btn-primary { background: #1a6b2a; color: #fff; border-radius: 8px; padding: 8px 18px; font-weight: 600; font-size: 14px; font-family: inherit; transition: background .15s; cursor: pointer; border: none; }
+    .btn-primary:hover { background: #22803a; }
+    .btn-ghost { color: var(--text-secondary); border: 1px solid var(--border-default); border-radius: 8px; padding: 8px 18px; font-size: 14px; font-family: inherit; transition: all .15s; cursor: pointer; background: transparent; }
+    .btn-ghost:hover { border-color: var(--border-active); color: #4ade80; }
+
+    /* Tables */
+    .table-th { color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding-bottom: 8px; font-weight: 500; }
+
+    /* KPI Cards */
+    .kpi-card { position: relative; overflow: hidden; }
+    .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 12px 12px 0 0; }
+    .kpi-green::before  { background: #22c55e; }
+    .kpi-amber::before  { background: #f59e0b; }
+    .kpi-red::before    { background: #f87171; }
+    .kpi-blue::before   { background: #60a5fa; }
+
+    /* Sidebar */
+    .sidebar { width: 220px; min-width: 220px; background: #0a120a; border-right: 1px solid var(--border-subtle); position: fixed; top: 56px; left: 0; bottom: 0; overflow-y: auto; z-index: 40; transition: width .2s, min-width .2s; padding: 8px; }
+    .sidebar.collapsed { width: 64px; min-width: 64px; }
+    .sidebar.collapsed .sb-label { display: none; }
+    .sidebar.collapsed .sb-section { display: none; }
+    .sidebar.collapsed .sb-item { justify-content: center; padding: 10px 8px; }
+    .sb-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--text-secondary); font-size: 13px; font-weight: 500; border-left: 2px solid transparent; transition: all .15s; user-select: none; }
+    .sb-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .sb-item.active { background: #1e3a1e; color: #4ade80; border-left-color: #4ade80; }
+    .sb-section { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); padding: 14px 10px 4px; }
+
+    /* Layout */
+    .main-content { margin-left: 220px; padding-top: 56px; min-height: 100vh; transition: margin-left .2s; }
+    .main-content.collapsed { margin-left: 64px; }
+    .inner-content { padding: 24px; max-width: 1280px; margin: 0 auto; }
+
+    /* Toast */
+    .toast-box { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 10px; border: 1px solid; min-width: 280px; max-width: 380px; box-shadow: 0 8px 32px rgba(0,0,0,.6); font-size: 14px; }
+    .toast-ok  { background: #091509; border-color: #22c55e; }
+    .toast-err { background: #1a0505; border-color: #f87171; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 3px; }
+
+    /* Mobile */
+    @media (max-width: 767px) {
+      .sidebar { display: none; }
+      .main-content { margin-left: 0 !important; padding-bottom: 72px; }
+      .bottom-nav { display: flex !important; }
+    }
+    .bottom-nav { display: none; position: fixed; bottom: 0; left: 0; right: 0; height: 60px; background: #0a120a; border-top: 1px solid var(--border-subtle); z-index: 50; align-items: center; justify-content: space-around; }
+    .bn-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 12px; cursor: pointer; font-size: 10px; font-weight: 500; transition: color .15s; }
+  </style>
+  <script src="/static/csrf.js"></script>
+</head>
+<body class="min-h-screen">
+
+<!-- Topbar -->
+<header class="fixed top-0 left-0 right-0 h-14 z-50 flex items-center justify-between px-4 border-b border-[#1e341e]" style="background:#080f08cc;backdrop-filter:blur(8px);">
+  <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2">
+      <svg class="w-6 h-6 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+      <span class="text-lg font-bold text-green-400">AgroBoard</span>
+    </div>
+    <span class="hidden md:flex items-center gap-1 text-sm text-[#4b7a4b]">
+      <span>/</span>
+      <span x-text="tabs.find(t=>t.id===activeTab)?.label||'Dashboard'"></span>
+    </span>
+  </div>
+  <div class="flex items-center gap-2">
+    <span class="hidden sm:block text-xs text-[#4b7a4b]" x-show="lastUpdate!=='—'" x-text="'Atualizado: '+lastUpdate"></span>
+    <button @click="refreshPrices()" title="Atualizar preços" class="p-2 rounded-lg hover:bg-[#1e3a1e] text-[#8aaa8a] hover:text-green-400 transition-colors">
+      <svg class="w-4 h-4" :class="refreshing?'animate-spin':''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+    </button>
+    <button @click="activeTab='documents'" title="Documentos pendentes" class="relative p-2 rounded-lg hover:bg-[#1e3a1e] text-[#8aaa8a] hover:text-green-400 transition-colors">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+      <span x-show="(summary.docs_pending||0)>0" class="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full text-[9px] flex items-center justify-center text-white font-bold" x-text="summary.docs_pending"></span>
+    </button>
+    <!-- Account dropdown -->
+    <div class="relative">
+      <button @click="accountMenuOpen=!accountMenuOpen"
+              class="w-8 h-8 rounded-full bg-[#1e4a1e] border border-[#2d4a2d] flex items-center justify-center text-sm font-bold text-green-400 hover:border-green-400 transition-colors cursor-pointer select-none"
+              x-text="currentUser.name ? currentUser.name[0].toUpperCase() : 'A'">
+      </button>
+      <div x-show="accountMenuOpen" x-cloak
+           @click.away="accountMenuOpen=false"
+           x-transition:enter="transition ease-out duration-100"
+           x-transition:enter-start="opacity-0 scale-95"
+           x-transition:enter-end="opacity-100 scale-100"
+           class="absolute right-0 top-10 w-60 rounded-xl border border-[#2d4a2d] shadow-2xl z-50"
+           style="background:#0f1a0f;">
+        <div class="px-4 py-3 border-b border-[#1e341e]">
+          <p class="text-sm font-semibold text-[#e8f0e8] truncate" x-text="currentUser.name || 'Usuário'"></p>
+          <p class="text-xs text-[#4b7a4b] truncate" x-text="currentUser.email || ''"></p>
+        </div>
+        <div class="py-1">
+          <button @click="openProfileModal('info'); accountMenuOpen=false"
+                  class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-[#8aaa8a] hover:bg-[#1e3a1e] hover:text-[#e8f0e8] transition-colors text-left">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            Dados da conta
+          </button>
+          <button @click="openProfileModal('password'); accountMenuOpen=false"
+                  class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-[#8aaa8a] hover:bg-[#1e3a1e] hover:text-[#e8f0e8] transition-colors text-left">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            Alterar senha
+          </button>
+          <button @click="openProfileModal('state'); accountMenuOpen=false"
+                  class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-[#8aaa8a] hover:bg-[#1e3a1e] hover:text-[#e8f0e8] transition-colors text-left">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            Estado CONAB
+            <span class="ml-auto text-xs font-mono text-green-500" x-text="selectedState"></span>
+          </button>
+        </div>
+        <div class="border-t border-[#1e341e] py-1">
+          <a href="/logout"
+             class="flex items-center gap-3 px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/30 hover:text-red-300 transition-colors">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+            Sair
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- Sidebar -->
+<aside class="sidebar" :class="sidebarOpen?'':'collapsed'">
+  <nav>
+    <div class="sb-section">Visão Geral</div>
+    <div class="sb-item" :class="activeTab==='dashboard'?'active':''" @click="activeTab='dashboard'">
+      <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span class="sb-label">Dashboard</span>
+    </div>
+    <div class="sb-item" :class="activeTab==='prices'?'active':''" @click="activeTab='prices'">
+      <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+      <span class="sb-label">Preços CONAB</span>
+    </div>
+    <div class="sb-section">Operacional</div>
+    <div class="sb-item" :class="activeTab==='warehouse'?'active':''" @click="activeTab='warehouse'">
+      <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"/></svg>
+      <span class="sb-label">Armazém</span>
+    </div>
+    <div class="sb-item" :class="activeTab==='harvests'?'active':''" @click="activeTab='harvests'">
+      <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+      <span class="sb-label">Safras</span>
+    </div>
+    <div class="sb-item" :class="activeTab==='costs'?'active':''" @click="activeTab='costs'">
+      <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <span class="sb-label">Custos</span>
+    </div>
+    <div class="sb-item" :class="activeTab==='applications'?'active':''" @click="activeTab='applications'; loadApplications()">
+      <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+      <span class="sb-label">Aplicações</span>
+    </div>
+    <div class="sb-section">Financeiro</div>
+    <div class="sb-item" :class="activeTab==='credit'?'active':''" @click="activeTab='credit'">
+      <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+      <span class="sb-label">Crédito Rural</span>
+    </div>
+    <div class="sb-item" :class="activeTab==='documents'?'active':''" @click="activeTab='documents'">
+      <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+      <span class="sb-label">
+        Documentos
+        <span x-show="(summary.docs_pending||0)>0" class="ml-auto text-[10px] bg-red-900 text-red-300 rounded-full px-1.5 leading-4" x-text="summary.docs_pending"></span>
+      </span>
+    </div>
+    <div class="mt-4 pt-4 border-t border-[#1e341e]">
+      <div class="sb-item" @click="sidebarOpen=!sidebarOpen" title="Recolher sidebar">
+        <svg class="w-5 h-5 flex-shrink-0 transition-transform" :class="sidebarOpen?'':'rotate-180'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
+        <span class="sb-label">Recolher</span>
+      </div>
+    </div>
+  </nav>
+</aside>
+
+<!-- Main -->
+<div class="main-content" :class="sidebarOpen?'':'collapsed'">
+<div class="inner-content">
+
+  <!-- ========================= DASHBOARD ========================= -->
+  <div x-show="activeTab === 'dashboard'" x-cloak>
+
+    <!-- Dashboard header -->
+    <div class="flex items-center justify-between mb-5">
+      <div>
+        <h1 class="text-base font-semibold text-[#e8f0e8]">Dashboard</h1>
+        <p class="text-xs text-[#4b7a4b] mt-0.5" x-text="'Bem-vindo, ' + (currentUser.name || 'Usuário')"></p>
+      </div>
+      <a href="/profile"
+         class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#2d4a2d] text-sm text-[#8aaa8a] hover:border-green-400 hover:text-green-400 transition-colors">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+        Meu perfil
+      </a>
+    </div>
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="card p-5 kpi-card kpi-green">
+        <div class="flex justify-between items-start mb-3">
+          <div class="text-xs font-semibold text-[#8aaa8a] uppercase tracking-wider">Valor do Estoque</div>
+          <div class="p-2 bg-[#1e3a1e] rounded-lg flex-shrink-0">
+            <svg class="w-4 h-4 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"/></svg>
+          </div>
+        </div>
+        <div class="text-2xl md:text-3xl font-bold text-green-300" x-text="fmt(summary.total_stock_value)"></div>
+        <div class="text-xs text-[#4b7a4b] mt-1">a preço de mercado</div>
+      </div>
+      <div class="card p-5 kpi-card kpi-amber">
+        <div class="flex justify-between items-start mb-3">
+          <div class="text-xs font-semibold text-[#8aaa8a] uppercase tracking-wider" x-text="'Custos ' + new Date().getFullYear()"></div>
+          <div class="p-2 bg-[#2a1e00] rounded-lg flex-shrink-0">
+            <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+        </div>
+        <div class="text-2xl md:text-3xl font-bold text-amber-300" x-text="fmt(summary.total_costs_year)"></div>
+        <div class="text-xs text-[#4b7a4b] mt-1">insumos + serviços</div>
+      </div>
+      <div class="card p-5 kpi-card kpi-blue">
+        <div class="flex justify-between items-start mb-3">
+          <div class="text-xs font-semibold text-[#8aaa8a] uppercase tracking-wider">Safras Ativas</div>
+          <div class="p-2 bg-[#0f2040] rounded-lg flex-shrink-0">
+            <svg class="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          </div>
+        </div>
+        <div class="text-2xl md:text-3xl font-bold text-blue-300" x-text="summary.active_harvests || 0"></div>
+        <div class="text-xs text-[#4b7a4b] mt-1">em andamento</div>
+      </div>
+      <div class="card p-5 kpi-card cursor-pointer" :class="(summary.docs_pending||0)>0?'kpi-red':'kpi-green'" @click="activeTab='documents'">
+        <div class="flex justify-between items-start mb-3">
+          <div class="text-xs font-semibold text-[#8aaa8a] uppercase tracking-wider">Docs Pendentes</div>
+          <div class="p-2 rounded-lg flex-shrink-0" :class="(summary.docs_pending||0)>0?'bg-red-950':'bg-[#1e3a1e]'">
+            <svg class="w-4 h-4" :class="(summary.docs_pending||0)>0?'text-red-400':'text-green-400'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          </div>
+        </div>
+        <div class="text-2xl md:text-3xl font-bold" :class="(summary.docs_pending||0)>0?'text-red-300':'text-green-300'" x-text="summary.docs_pending || 0"></div>
+        <div class="text-xs text-[#4b7a4b] mt-1">não vinculados</div>
+        <div x-show="(summary.upcoming_payments_7d||0)>0" class="mt-2 flex items-center gap-1 text-xs text-amber-400">
+          <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          <span x-text="summary.upcoming_payments_7d+' parcela(s) em 7 dias'"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preços + Estoque -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <!-- Preços de mercado -->
+      <div class="card p-4">
+        <div class="text-sm font-semibold text-green-400 mb-3">Preços de Mercado</div>
+        <template x-if="summary.prices && summary.prices.length">
+          <div class="space-y-2">
+            <template x-for="p in summary.prices" :key="p.crop_id">
+              <div class="flex justify-between items-center py-2 border-b border-[#2d4a2d]">
+                <div>
+                  <div class="font-medium" x-text="p.name"></div>
+                  <div class="text-xs text-green-600" x-text="p.state + ' · ' + p.reference_date"></div>
+                </div>
+                <div class="text-right">
+                  <div class="text-lg font-bold" :class="p.price_per_sack ? 'text-green-400' : 'text-green-700'"
+                       x-text="p.price_per_sack ? 'R$ ' + p.price_per_sack.toFixed(2) + '/sc' : '—'"></div>
+                  <div x-show="p.source === 'REF'" class="text-xs text-yellow-600">referência</div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </template>
+        <template x-if="!summary.prices || !summary.prices.length">
+          <div class="text-green-600 text-sm">Sem preços cadastrados. Clique em "Atualizar Preços".</div>
+        </template>
+      </div>
+
+      <!-- Estoque -->
+      <div class="card p-4">
+        <div class="text-sm font-semibold text-green-400 mb-3">Estoque Armazém</div>
+        <template x-if="summary.stock && summary.stock.some(s=>s.sacas>0)">
+          <div class="space-y-2">
+            <template x-for="s in summary.stock.filter(s=>s.sacas>0)" :key="s.name">
+              <div class="flex justify-between items-center py-2 border-b border-[#2d4a2d]">
+                <div class="font-medium" x-text="s.name"></div>
+                <div class="text-right">
+                  <div class="font-bold" x-text="(s.sacas||0).toFixed(1) + ' sc'"></div>
+                  <div class="text-xs text-green-600" x-text="s.preco ? fmt((s.sacas||0)*(s.preco||0)) : '—'"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </template>
+        <template x-if="!summary.stock || !summary.stock.some(s=>s.sacas>0)">
+          <div class="text-green-600 text-sm">Armazém vazio.</div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Últimas Transações -->
+    <div class="card p-4">
+      <div class="text-sm font-semibold text-green-400 mb-3">Últimas Movimentações</div>
+      <template x-if="summary.recent_transactions && summary.recent_transactions.length">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-green-600 border-b border-[#2d4a2d]">
+                <th class="text-left pb-2">Tipo</th>
+                <th class="text-left pb-2">Cultura</th>
+                <th class="text-right pb-2">Sacas</th>
+                <th class="text-left pb-2">Contraparte</th>
+                <th class="text-right pb-2">Data</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="t in summary.recent_transactions" :key="t.tipo+t.data+t.sacas">
+                <tr class="border-b border-[#1a2e1a]">
+                  <td class="py-2">
+                    <span :class="t.tipo==='entrada' ? 'badge-verde' : 'badge-amarelo'"
+                          class="px-2 py-0.5 rounded text-xs font-medium"
+                          x-text="t.tipo==='entrada' ? '▲ Entrada' : '▼ Saída'"></span>
+                  </td>
+                  <td class="py-2" x-text="t.cultura"></td>
+                  <td class="py-2 text-right font-mono" x-text="(t.sacas||0).toFixed(1)"></td>
+                  <td class="py-2 text-green-600" x-text="t.contraparte || '—'"></td>
+                  <td class="py-2 text-right text-green-600" x-text="t.data"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </template>
+      <template x-if="!summary.recent_transactions || !summary.recent_transactions.length">
+        <div class="text-green-600 text-sm">Sem movimentações registradas.</div>
+      </template>
+    </div>
+  </div>
+
+  <!-- ========================= PREÇOS ========================= -->
+  <div x-show="activeTab === 'prices'" x-cloak>
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-lg font-semibold text-green-400">Preços de Grãos</h2>
+      <div class="flex gap-2 items-center">
+        <select x-model="selectedState" class="input w-auto text-sm">
+          <option value="MT">Mato Grosso</option>
+          <option value="GO">Goiás</option>
+          <option value="PR">Paraná</option>
+          <option value="RS">Rio Grande do Sul</option>
+          <option value="MS">Mato Grosso do Sul</option>
+          <option value="BA">Bahia</option>
+          <option value="MG">Minas Gerais</option>
+          <option value="SP">São Paulo</option>
+        </select>
+          <button @click="refreshPrices()" class="btn-primary text-sm">Atualizar mercado</button>
+      </div>
+    </div>
+
+    <!-- Price Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <template x-for="crop in ['soja','milho','gergelim','milheto']" :key="crop">
+        <div class="card p-4 cursor-pointer" @click="loadChart(crop)">
+          <div class="text-xs text-green-600 capitalize mb-1" x-text="crop"></div>
+          <div class="text-xl font-bold text-green-400"
+               x-text="getPriceByCrop(crop) ? 'R$ ' + getPriceByCrop(crop).toFixed(2) + '/sc' : '—'"></div>
+          <div class="text-xs text-green-600 mt-1">clique para ver histórico</div>
+        </div>
+      </template>
+    </div>
+
+    <!-- Chart -->
+    <div class="card p-4 mb-6" x-show="chartCrop">
+      <div class="flex justify-between items-center mb-3">
+        <div class="text-sm font-semibold text-green-400" x-text="'Histórico — ' + chartCrop"></div>
+        <div class="flex gap-2">
+          <button @click="loadChart(chartCrop, 7)"  :class="chartDays===7  ? 'btn-primary' : 'btn-ghost'" class="text-xs px-3 py-1">7d</button>
+          <button @click="loadChart(chartCrop, 30)" :class="chartDays===30 ? 'btn-primary' : 'btn-ghost'" class="text-xs px-3 py-1">30d</button>
+          <button @click="loadChart(chartCrop, 90)" :class="chartDays===90 ? 'btn-primary' : 'btn-ghost'" class="text-xs px-3 py-1">90d</button>
+        </div>
+      </div>
+      <canvas id="priceChart" height="120"></canvas>
+    </div>
+
+    <!-- Alerta de Preço -->
+    <div class="card p-4">
+      <div class="text-sm font-semibold text-green-400 mb-3">Alertas de Preço</div>
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+        <select x-model="alert.crop_id" class="input text-sm">
+          <option value="">Cultura</option>
+          <option value="soja">Soja</option>
+          <option value="milho">Milho</option>
+          <option value="gergelim">Gergelim</option>
+          <option value="milheto">Milheto</option>
+        </select>
+        <select x-model="alert.direction" class="input text-sm">
+          <option value="above">Acima de</option>
+          <option value="below">Abaixo de</option>
+        </select>
+        <input x-model="alert.target_price" type="number" step="0.01" placeholder="R$/saca" class="input text-sm">
+        <input x-model="alert.phone" type="text" placeholder="Contato (envio de notificação omitido na versão pública)" class="input text-sm">
+      </div>
+      <button @click="createAlert()" class="btn-primary text-sm">Criar Alerta</button>
+
+      <div class="mt-4 space-y-2">
+        <template x-for="a in alerts" :key="a.id">
+          <div class="flex justify-between items-center py-2 border-b border-[#2d4a2d] text-sm">
+            <span x-text="a.crop_id + ' ' + (a.direction==='above' ? '≥' : '≤') + ' R$ ' + a.target_price.toFixed(2) + '/sc'"></span>
+            <div class="flex gap-3 items-center">
+              <span class="text-green-600 text-xs" x-text="a.phone"></span>
+              <button @click="deleteAlert(a.id)" class="text-red-500 hover:text-red-400 text-xs">remover</button>
+            </div>
+          </div>
+        </template>
+        <div x-show="!alerts.length" class="text-green-600 text-sm">Nenhum alerta configurado.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================= ARMAZÉM ========================= -->
+  <div x-show="activeTab === 'warehouse'" x-cloak>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <!-- Entrada -->
+      <div class="card p-4">
+        <div class="text-sm font-semibold text-green-400 mb-3">Registrar Entrada</div>
+        <div class="space-y-3">
+          <select x-model="entry.crop_id" class="input text-sm">
+            <option value="">Cultura</option>
+            <option value="soja">Soja</option>
+            <option value="milho">Milho</option>
+            <option value="gergelim">Gergelim</option>
+            <option value="milheto">Milheto</option>
+          </select>
+          <input x-model="entry.quantity_sacks" type="number" placeholder="Sacas" class="input text-sm">
+          <input x-model="entry.moisture_pct" type="number" step="0.1" placeholder="Umidade %" class="input text-sm">
+          <input x-model="entry.origin" type="text" placeholder="Origem (Talhão A, Comprado, etc.)" class="input text-sm">
+          <input x-model="entry.entry_date" type="date" class="input text-sm">
+          <button @click="addEntry()" class="btn-primary text-sm w-full">▲ Registrar Entrada</button>
+        </div>
+      </div>
+      <!-- Saída -->
+      <div class="card p-4">
+        <div class="text-sm font-semibold text-green-400 mb-3">Registrar Saída</div>
+        <div class="space-y-3">
+          <select x-model="exit.crop_id" class="input text-sm">
+            <option value="">Cultura</option>
+            <option value="soja">Soja</option>
+            <option value="milho">Milho</option>
+            <option value="gergelim">Gergelim</option>
+            <option value="milheto">Milheto</option>
+          </select>
+          <input x-model="exit.quantity_sacks" type="number" placeholder="Sacas" class="input text-sm">
+          <input x-model="exit.price_per_sack" type="number" step="0.01" placeholder="Preço R$/saca" class="input text-sm">
+          <input x-model="exit.buyer" type="text" placeholder="Comprador" class="input text-sm">
+          <input x-model="exit.exit_date" type="date" class="input text-sm">
+          <button @click="addExit()" class="btn-primary text-sm w-full">▼ Registrar Saída</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Estoque Atual -->
+    <div class="card p-4 mb-4">
+      <div class="text-sm font-semibold text-green-400 mb-3">Estoque Atual</div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-green-600 border-b border-[#2d4a2d]">
+              <th class="text-left pb-2">Cultura</th>
+              <th class="text-right pb-2">Entradas</th>
+              <th class="text-right pb-2">Saídas</th>
+              <th class="text-right pb-2">Estoque (sc)</th>
+              <th class="text-right pb-2">Preço Atual</th>
+              <th class="text-right pb-2">Valor Estoque</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="s in warehouseStock" :key="s.crop_id">
+              <tr class="border-b border-[#1a2e1a]">
+                <td class="py-2 font-medium" x-text="s.name"></td>
+                <td class="py-2 text-right text-green-400" x-text="(s.total_entradas||0).toFixed(1)"></td>
+                <td class="py-2 text-right text-yellow-400" x-text="(s.total_saidas||0).toFixed(1)"></td>
+                <td class="py-2 text-right font-bold" x-text="(s.estoque_sacas||0).toFixed(1)"></td>
+                <td class="py-2 text-right text-green-600" x-text="s.preco_atual ? 'R$ ' + s.preco_atual.toFixed(2) : '—'"></td>
+                <td class="py-2 text-right font-bold text-green-400" x-text="fmt(s.valor_estoque||0)"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Histórico -->
+    <div class="card p-4">
+      <div class="text-sm font-semibold text-green-400 mb-3">Movimentações Recentes</div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-green-600 border-b border-[#2d4a2d]">
+              <th class="text-left pb-2">Tipo</th>
+              <th class="text-left pb-2">Cultura</th>
+              <th class="text-right pb-2">Sacas</th>
+              <th class="text-left pb-2">Contraparte</th>
+              <th class="text-right pb-2">Data</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="t in warehouseHistory" :key="t.id + t.tipo">
+              <tr class="border-b border-[#1a2e1a]">
+                <td class="py-2">
+                  <span :class="t.tipo==='entrada' ? 'badge-verde' : 'badge-amarelo'"
+                        class="px-2 py-0.5 rounded text-xs font-medium"
+                        x-text="t.tipo==='entrada' ? '▲ Entrada' : '▼ Saída'"></span>
+                </td>
+                <td class="py-2" x-text="t.crop_name"></td>
+                <td class="py-2 text-right font-mono" x-text="(t.quantity_sacks||0).toFixed(1)"></td>
+                <td class="py-2 text-green-600" x-text="t.origin || t.buyer || '—'"></td>
+                <td class="py-2 text-right text-green-600" x-text="t.entry_date || t.exit_date"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================= SAFRAS ========================= -->
+  <div x-show="activeTab === 'harvests'" x-cloak>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="card p-4 md:col-span-1">
+        <div class="text-sm font-semibold text-green-400 mb-3">Nova Safra</div>
+        <div class="space-y-3">
+          <select x-model="newHarvest.crop_id" class="input text-sm">
+            <option value="">Cultura</option>
+            <option value="soja">Soja</option>
+            <option value="milho">Milho</option>
+            <option value="gergelim">Gergelim</option>
+            <option value="milheto">Milheto</option>
+          </select>
+          <input x-model="newHarvest.field_name" type="text" placeholder="Nome do Talhão" class="input text-sm">
+          <input x-model="newHarvest.area_ha" type="number" step="0.1" placeholder="Área (ha)" class="input text-sm">
+          <div class="flex gap-2">
+            <input x-model="newHarvest.year" type="number" placeholder="Ano início (ex: 2026)" class="input text-sm">
+            <input x-model="newHarvest.year_end" type="number" placeholder="Ano fim (ex: 2027)" class="input text-sm">
+          </div>
+          <select x-model="newHarvest.season" class="input text-sm">
+            <option value="">Safra</option>
+            <option value="verão">Verão</option>
+            <option value="safrinha">Safrinha</option>
+            <option value="inverno">Inverno</option>
+          </select>
+          <input x-model="newHarvest.planned_sacks_ha" type="number" step="0.1" placeholder="Meta sacas/ha" class="input text-sm">
+          <select x-show="properties.length" x-model="newHarvest.property_id" class="input text-sm">
+            <option value="">Propriedade (opcional)</option>
+            <template x-for="p in properties" :key="p.id">
+              <option :value="p.id" x-text="p.name"></option>
+            </template>
+          </select>
+          <button @click="createHarvest()" class="btn-primary text-sm w-full">Criar Safra</button>
+        </div>
+      </div>
+      <div class="md:col-span-2 space-y-3">
+        <template x-for="h in harvests" :key="h.id">
+          <div class="card p-4 cursor-pointer" @click="loadHarvestDetail(h.id)">
+            <div class="flex justify-between items-start mb-2">
+              <div>
+                <span class="font-semibold" x-text="h.crop_name + ' — ' + (h.field_name||'s/talhão')"></span>
+                <span class="ml-2 text-xs text-green-600" x-text="(h.year_end ? h.year + '/' + h.year_end : h.year) + (h.season ? ' · ' + h.season : '')"></span>
+              </div>
+              <span :class="{
+                'badge-verde': h.status==='colhida',
+                'badge-amarelo': h.status==='em_andamento',
+                'badge-vermelho': h.status==='planejada'
+              }" class="px-2 py-0.5 rounded text-xs" x-text="h.status"></span>
+            </div>
+            <div x-show="h.property_id && propertyName(h.property_id)" class="text-xs text-green-500 mb-1">
+              <span x-text="'📍 ' + propertyName(h.property_id)"></span>
+            </div>
+            <div class="text-sm text-green-600" x-text="h.area_ha + ' ha · Meta: ' + (h.planned_sacks_ha||'—') + ' sc/ha'"></div>
+
+            <!-- Summary inline se carregado -->
+            <template x-if="harvestSummaries[h.id]">
+              <div class="mt-3 grid grid-cols-3 gap-2 text-xs">
+                <div class="card-dark p-2 rounded">
+                  <div class="text-green-600">Custo Total</div>
+                  <div class="font-bold" x-text="fmt(harvestSummaries[h.id].custo_total)"></div>
+                </div>
+                <div class="card-dark p-2 rounded">
+                  <div class="text-green-600">Ponto de Equilíbrio</div>
+                  <div class="font-bold" x-text="(harvestSummaries[h.id].ponto_equilibrio_sacas_ha||'—') + ' sc/ha'"></div>
+                </div>
+                <div class="card-dark p-2 rounded">
+                  <div class="text-green-600">Margem Estimada</div>
+                  <div class="font-bold"
+                       :class="(harvestSummaries[h.id].margem_estimada||0)>=0 ? 'text-green-400' : 'text-red-400'"
+                       x-text="harvestSummaries[h.id].margem_estimada !== null ? fmt(harvestSummaries[h.id].margem_estimada) : '—'"></div>
+                </div>
+              </div>
+            </template>
+            <!-- Atualizar safra / DRE -->
+            <div class="mt-3 pt-2 border-t border-[#2d4a2d]">
+              <div class="flex gap-3">
+                <button @click.stop="harvestEditId = (harvestEditId===h.id ? null : h.id); harvestEditData = { actual_sacks_ha: h.actual_sacks_ha||'', status: h.status }" class="text-xs text-green-600 hover:text-green-400">✏️ Atualizar safra</button>
+                <button @click.stop="loadDRE(h.id)" class="text-xs text-blue-400 hover:text-blue-300">📊 Ver DRE</button>
+                <a @click.stop :href="`/api/costs/harvests/${h.id}/report.pdf`" target="_blank" class="text-xs text-yellow-400 hover:text-yellow-300">📄 PDF</a>
+              </div>
+              <template x-if="harvestEditId === h.id">
+                <div class="mt-2 grid grid-cols-2 gap-2" @click.stop>
+                  <input x-model="harvestEditData.actual_sacks_ha" type="number" step="0.1" placeholder="Sacas produzidas/ha" class="input text-xs">
+                  <select x-model="harvestEditData.status" class="input text-xs">
+                    <option value="planejada">Planejada</option>
+                    <option value="em_andamento">Em andamento</option>
+                    <option value="colhida">Colhida</option>
+                  </select>
+                  <button @click.stop="saveHarvestUpdate(h.id)" class="btn-primary text-xs col-span-2 py-1">Salvar</button>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+        <div x-show="!harvests.length" class="text-green-600 text-sm">Nenhuma safra cadastrada.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================= APLICAÇÕES ========================= -->
+  <div x-show="activeTab === 'applications'" x-cloak>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="card p-4 md:col-span-1">
+        <div class="text-sm font-semibold text-green-400 mb-3">Registrar Aplicação</div>
+        <div class="space-y-3">
+          <select x-model="newApp.harvest_id" class="input text-sm" @change="appFilter = $event.target.value; loadApplications()">
+            <option value="">Safra / talhão</option>
+            <template x-for="h in harvests" :key="h.id">
+              <option :value="h.id" x-text="h.crop_name + ' ' + (h.year_end ? h.year+'/'+h.year_end : h.year) + (h.field_name ? ' — '+h.field_name : '') + ' (' + h.area_ha + ' ha)'"></option>
+            </template>
+          </select>
+          <select x-model="newApp.kind" class="input text-sm">
+            <option value="">Tipo de aplicação</option>
+            <template x-for="k in appKinds" :key="k.id"><option :value="k.id" x-text="k.label"></option></template>
+          </select>
+          <input x-model="newApp.product" type="text" placeholder="Produto (ex: Fox Xpro)" class="input text-sm">
+          <div class="flex gap-2">
+            <input x-model="newApp.dose_per_ha" type="number" step="0.001" min="0" placeholder="Dose por ha" class="input text-sm">
+            <select x-model="newApp.unit" class="input text-sm" style="max-width:90px">
+              <template x-for="u in ['L','mL','kg','g','t','sc']" :key="u"><option :value="u" x-text="u + '/ha'"></option></template>
+            </select>
+          </div>
+          <input x-model="newApp.app_date" type="date" class="input text-sm">
+          <input x-model="newApp.area_ha" type="number" step="0.1" min="0" placeholder="Área aplicada (ha) — vazio = safra toda" class="input text-sm">
+          <input x-show="appKindHasWithdrawal(newApp.kind)" x-model="newApp.withdrawal_days" type="number" min="0" placeholder="Carência até a colheita (dias)" class="input text-sm">
+          <input x-model="newApp.operator" type="text" placeholder="Responsável / operador (opcional)" class="input text-sm">
+          <input x-model="newApp.notes" type="text" placeholder="Observações (opcional)" class="input text-sm">
+          <div x-show="newApp.dose_per_ha && (newApp.area_ha || appHarvestArea(newApp.harvest_id))" class="text-xs text-green-600">
+            Total a aplicar: <span class="font-bold text-green-400" x-text="appTotalPreview()"></span>
+          </div>
+          <button @click="addApplication()" class="btn-primary text-sm w-full">Registrar</button>
+        </div>
+      </div>
+
+      <div class="md:col-span-2 space-y-3">
+        <div class="card p-3 flex items-center gap-3">
+          <span class="text-xs text-green-600">Filtrar:</span>
+          <select x-model="appFilter" @change="loadApplications()" class="input text-sm">
+            <option value="">Todas as safras</option>
+            <template x-for="h in harvests" :key="h.id">
+              <option :value="h.id" x-text="h.crop_name + ' ' + h.year + (h.field_name ? ' — '+h.field_name : '')"></option>
+            </template>
+          </select>
+        </div>
+
+        <template x-if="appSummary">
+          <div class="card p-4">
+            <div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-green-600 mb-2">
+              <span><span class="font-bold text-green-400" x-text="appSummary.count"></span> aplicação(ões)</span>
+              <span x-show="appSummary.last_application">Última: <span class="font-bold text-green-400" x-text="appDate(appSummary.last_application)"></span></span>
+              <span x-show="appSummary.safe_harvest_date">Colheita liberada a partir de:
+                <span class="font-bold" :class="appSummary.safe_harvest_date > appToday() ? 'text-red-400' : 'text-green-400'" x-text="appDate(appSummary.safe_harvest_date)"></span></span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <template x-for="p in appSummary.products" :key="p.product + p.unit">
+                <div class="card-dark p-2 rounded text-xs flex justify-between">
+                  <span><span class="font-semibold" x-text="p.product"></span> <span class="text-green-600" x-text="'· ' + p.kind"></span></span>
+                  <span class="text-green-400" x-text="p.applications + 'x · ' + p.total_qty + ' ' + p.unit"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+
+        <template x-for="a in applications" :key="a.id">
+          <div class="card p-4">
+            <div class="flex justify-between items-start gap-3">
+              <div>
+                <span class="font-semibold" x-text="a.product"></span>
+                <span class="ml-2 text-xs px-2 py-0.5 rounded badge-amarelo" x-text="a.kind_label"></span>
+                <div class="text-xs text-green-600 mt-1" x-text="appDate(a.app_date) + ' · ' + a.crop_name + (a.field_name ? ' — ' + a.field_name : '')"></div>
+              </div>
+              <button @click="deleteApplication(a)" class="text-xs text-red-500 hover:text-red-300 shrink-0">🗑️ Apagar</button>
+            </div>
+            <div class="mt-2 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+              <div class="card-dark p-2 rounded"><div class="text-green-600">Dose</div><div class="font-bold" x-text="a.dose_per_ha + ' ' + a.unit + '/ha'"></div></div>
+              <div class="card-dark p-2 rounded"><div class="text-green-600">Área</div><div class="font-bold" x-text="a.area_ha + ' ha'"></div></div>
+              <div class="card-dark p-2 rounded"><div class="text-green-600">Total</div><div class="font-bold" x-text="a.total_qty + ' ' + a.unit"></div></div>
+              <div class="card-dark p-2 rounded" x-show="a.safe_harvest_date"><div class="text-green-600">Colher após</div><div class="font-bold" :class="a.safe_harvest_date > appToday() ? 'text-red-400' : 'text-green-400'" x-text="appDate(a.safe_harvest_date)"></div></div>
+            </div>
+            <div class="mt-2 text-xs text-green-600" x-show="a.operator || a.notes" x-text="[a.operator && ('Resp.: ' + a.operator), a.notes].filter(Boolean).join(' · ')"></div>
+          </div>
+        </template>
+        <div x-show="!applications.length" class="text-green-600 text-sm">Nenhuma aplicação registrada.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================= CUSTOS ========================= -->
+  <div x-show="activeTab === 'costs'" x-cloak>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="card p-4 md:col-span-1">
+        <div class="text-sm font-semibold text-green-400 mb-3">Lançar Custo</div>
+        <div class="space-y-3">
+          <select x-model="newCost.harvest_id" class="input text-sm" @change="loadCostBreakdown($event.target.value)">
+            <option value="">Selecione a Safra</option>
+            <template x-for="h in harvests" :key="h.id">
+              <option :value="h.id" x-text="h.crop_name + ' ' + (h.year_end ? h.year+'/'+h.year_end : h.year) + (h.field_name ? ' — '+h.field_name : '')"></option>
+            </template>
+          </select>
+          <select x-model="newCost.category" class="input text-sm">
+            <option value="">Categoria</option>
+            <option value="sementes">Sementes</option>
+            <option value="fertilizantes">Fertilizantes</option>
+            <option value="defensivos">Defensivos</option>
+            <option value="maquinario">Maquinário</option>
+            <option value="servicos">Serviços</option>
+            <option value="financeiro">Financeiro</option>
+            <option value="outros">Outros</option>
+          </select>
+          <input x-model="newCost.description" type="text" placeholder="Descrição" class="input text-sm">
+          <input x-model="newCost.supplier" type="text" placeholder="Fornecedor" class="input text-sm">
+          <input x-model="newCost.total_value" type="number" step="0.01" placeholder="Valor Total (R$)" class="input text-sm">
+          <input x-model="newCost.cost_date" type="date" class="input text-sm">
+          <button @click="addCost()" class="btn-primary text-sm w-full">Lançar Custo</button>
+        </div>
+
+        <!-- Breakdown por categoria -->
+        <template x-if="costBreakdown">
+          <div class="mt-4 card-dark rounded-lg p-3">
+            <div class="text-xs text-green-500 font-semibold mb-2 uppercase tracking-wide">Gastos por Categoria</div>
+            <div class="text-xs text-green-600 mb-3">Total: <span class="font-bold text-red-400" x-text="fmt(costBreakdown.custo_total)"></span></div>
+            <template x-for="[cat, val] in Object.entries(costBreakdown.custos_por_categoria)" :key="cat">
+              <div class="mb-2">
+                <div class="flex justify-between text-xs mb-0.5">
+                  <span class="text-green-500 capitalize" x-text="cat"></span>
+                  <span class="text-red-400 font-bold" x-text="fmt(val)"></span>
+                </div>
+                <div class="w-full bg-[#0f1f0f] rounded-full h-1.5">
+                  <div class="bg-red-500 h-1.5 rounded-full"
+                       :style="'width:' + (costBreakdown.custo_total > 0 ? Math.round(val/costBreakdown.custo_total*100) : 0) + '%'"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+      <div class="md:col-span-2">
+        <div class="card p-4 mb-4">
+          <div class="text-sm font-semibold text-green-400 mb-3">Calculadora de Ponto de Equilíbrio</div>
+          <div class="grid grid-cols-2 gap-3 mb-3">
+            <select x-model="calc.harvest_id" @change="selectCalcHarvest($event.target.value)" class="input text-sm">
+              <option value="">Selecione a safra</option>
+              <template x-for="h in harvests" :key="h.id">
+                <option :value="h.id" x-text="`${h.crop_id} ${h.year}/${h.year_end || (h.year+1)} — ${h.field_name || 'sem talhao'}`"></option>
+              </template>
+            </select>
+            <input x-model="calc.area_ha" type="number" step="0.1" placeholder="Area (ha)" class="input text-sm">
+          </div>
+          <button @click="runCalculator()" class="btn-primary text-sm">Calcular</button>
+          <template x-if="calcResult">
+            <div class="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+              <div class="card-dark p-2 rounded">
+                <div class="text-green-600">Custo/ha</div>
+                <div class="font-bold" x-text="fmt(calcResult.custo_por_ha)"></div>
+              </div>
+              <div class="card-dark p-2 rounded">
+                <div class="text-green-600">Preço Atual</div>
+                <div class="font-bold" x-text="'R$ ' + calcResult.preco_atual_saca.toFixed(2) + '/sc'"></div>
+              </div>
+              <div class="card-dark p-2 rounded">
+                <div class="text-green-600">Ponto Equilíbrio</div>
+                <div class="font-bold text-yellow-400" x-text="calcResult.ponto_equilibrio_sacas_ha + ' sc/ha'"></div>
+              </div>
+              <div class="card-dark p-2 rounded">
+                <div class="text-green-600">Total necessário</div>
+                <div class="font-bold text-yellow-400" x-text="calcResult.ponto_equilibrio_sacas_total + ' sacas'"></div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <div class="card p-4">
+          <div class="text-sm font-semibold text-green-400 mb-3">Últimos Custos Lançados</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-green-600 border-b border-[#2d4a2d]">
+                  <th class="text-left pb-2">Descrição</th>
+                  <th class="text-left pb-2">Categoria</th>
+                  <th class="text-right pb-2">Valor</th>
+                  <th class="text-right pb-2">Data</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="c in recentCosts" :key="c.id">
+                  <tbody>
+                    <tr class="border-b border-[#1a2e1a]">
+                      <td class="py-2">
+                        <div x-text="c.description"></div>
+                        <div class="flex gap-2 mt-1">
+                          <button @click="costEditId = (costEditId===c.id ? null : c.id); costEditData = {description: c.description, category: c.category, total_value: c.total_value, cost_date: c.cost_date, supplier: c.supplier||''}" class="text-xs text-green-600 hover:text-green-400">✏️ Editar</button>
+                          <button @click="deleteCost(c)" class="text-xs text-red-500 hover:text-red-300">🗑️ Apagar</button>
+                          <a x-show="c.document_id" :href="`/api/documents/${c.document_id}/file`" target="_blank" class="text-xs text-blue-400 hover:text-blue-300">📄 Abrir</a>
+                        </div>
+                      </td>
+                      <td class="py-2 text-green-600 capitalize" x-text="c.category"></td>
+                      <td class="py-2 text-right font-bold text-red-400" x-text="fmt(c.total_value)"></td>
+                      <td class="py-2 text-right text-green-600" x-text="c.cost_date"></td>
+                    </tr>
+                    <template x-if="costEditId === c.id">
+                      <tr class="border-b border-[#2d4a2d] bg-[#0f1f0f]">
+                        <td colspan="4" class="py-2 px-1">
+                          <div class="grid grid-cols-2 gap-2 text-xs">
+                            <input x-model="costEditData.description" placeholder="Descrição" class="input text-xs col-span-2">
+                            <select x-model="costEditData.category" class="input text-xs">
+                              <option value="sementes">Sementes</option>
+                              <option value="fertilizantes">Fertilizantes</option>
+                              <option value="defensivos">Defensivos</option>
+                              <option value="maquinario">Maquinário</option>
+                              <option value="servicos">Serviços</option>
+                              <option value="financeiro">Financeiro</option>
+                              <option value="outros">Outros</option>
+                            </select>
+                            <input x-model="costEditData.supplier" placeholder="Fornecedor" class="input text-xs">
+                            <input x-model="costEditData.total_value" type="number" step="0.01" placeholder="Valor R$" class="input text-xs">
+                            <input x-model="costEditData.cost_date" type="date" class="input text-xs">
+                            <button @click="saveCostEdit(c.id)" class="btn-primary text-xs py-1 col-span-2">Salvar</button>
+                          </div>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================= CRÉDITO ========================= -->
+  <div x-show="activeTab === 'credit'" x-cloak>
+
+    <!-- Posição de Endividamento -->
+    <div class="card p-4 mb-4">
+      <div class="flex justify-between items-center mb-3">
+        <div class="text-sm font-semibold text-green-400">Posição de Endividamento Atual</div>
+        <button @click="loadDebtPosition()" class="btn-ghost text-xs px-3 py-1">↻ Atualizar</button>
+      </div>
+      <template x-if="debtPosition">
+        <div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+            <div class="card-dark p-3 rounded text-center">
+              <div class="text-xs text-green-600 mb-1">Créditos em Aberto</div>
+              <div class="text-xl font-bold text-red-400" x-text="fmt(debtPosition.total_credito_em_aberto)"></div>
+              <div class="text-xs text-green-700" x-text="(debtPosition.creditos_ativos||[]).length + ' financiamento(s)'"></div>
+            </div>
+            <div class="card-dark p-3 rounded text-center">
+              <div class="text-xs text-green-600 mb-1">Custos de Produção (safras ativas)</div>
+              <div class="text-xl font-bold text-yellow-400" x-text="fmt(debtPosition.total_custos_producao)"></div>
+              <div class="text-xs text-green-700" x-text="(debtPosition.custos_safras||[]).length + ' safra(s)'"></div>
+            </div>
+            <div class="card-dark p-3 rounded text-center">
+              <div class="text-xs text-green-600 mb-1">DÍVIDA TOTAL ESTIMADA</div>
+              <div class="text-2xl font-bold text-red-300" x-text="fmt(debtPosition.total_divida_atual)"></div>
+            </div>
+          </div>
+          <!-- Detalhamento créditos -->
+          <template x-if="debtPosition.creditos_ativos && debtPosition.creditos_ativos.length">
+            <div class="mb-3">
+              <div class="text-xs text-green-600 mb-2">Detalhamento — Créditos</div>
+              <div class="space-y-1">
+                <template x-for="c in debtPosition.creditos_ativos" :key="c.id">
+                  <div class="flex justify-between items-center text-xs py-1 border-b border-[#1a2e1a]">
+                    <div>
+                      <span x-text="c.description"></span>
+                      <span class="text-green-600 ml-2" x-text="c.institution || ''"></span>
+                    </div>
+                    <div class="text-right">
+                      <span class="font-bold text-red-400" x-text="fmt(c.saldo_devedor)"></span>
+                      <span class="text-green-600 ml-2" x-text="c.parcelas_abertas + ' parcelas'"></span>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+          <!-- Detalhamento custos safra -->
+          <template x-if="debtPosition.custos_safras && debtPosition.custos_safras.length">
+            <div>
+              <div class="text-xs text-green-600 mb-2">Detalhamento — Custos de Produção</div>
+              <div class="space-y-1">
+                <template x-for="s in debtPosition.custos_safras" :key="s.id">
+                  <div class="flex justify-between items-center text-xs py-1 border-b border-[#1a2e1a]">
+                    <span x-text="s.crop_name + ' ' + (s.year_end ? s.year+'/'+s.year_end : s.year) + ' · ' + s.area_ha + ' ha'"></span>
+                    <span class="font-bold text-yellow-400" x-text="fmt(s.total_custos)"></span>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+      <div x-show="!debtPosition" class="text-green-600 text-sm">Clique em "Atualizar" para calcular a posição.</div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+      <!-- Simulador -->
+      <div class="card p-4">
+        <div class="text-sm font-semibold text-green-400 mb-3">Simulador de Crédito</div>
+        <div class="space-y-3">
+          <input x-model="sim.value" type="number" placeholder="Valor (R$)" class="input text-sm">
+          <input x-model="sim.annual_rate_pct" type="number" step="0.1" placeholder="Taxa anual (%)" class="input text-sm">
+          <select x-model="sim.payment_frequency" class="input text-sm">
+            <option value="monthly">Parcelas mensais</option>
+            <option value="annual">Parcelas anuais</option>
+          </select>
+          <input x-model="sim.term_months" type="number" placeholder="Prazo (meses)" class="input text-sm">
+          <input x-model="sim.grace_period_months" type="number" placeholder="Carência (meses)" class="input text-sm">
+          <button @click="simulate()" class="btn-primary text-sm w-full">Simular</button>
+        </div>
+        <template x-if="simResult">
+          <div class="mt-4 space-y-2 text-sm">
+            <div class="flex justify-between"><span class="text-green-600" x-text="simResult.payment_frequency === 'annual' ? 'Parcela anual:' : 'Parcela mensal:'"></span> <span class="font-bold text-green-400" x-text="fmt(simResult.parcela_periodica)"></span></div>
+            <div class="flex justify-between"><span class="text-green-600">Total pago:</span> <span class="font-bold" x-text="fmt(simResult.total_pago)"></span></div>
+            <div class="flex justify-between"><span class="text-green-600">Total de juros:</span> <span class="font-bold text-red-400" x-text="fmt(simResult.total_juros)"></span></div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Adicionar Crédito/Dívida Existente -->
+      <div class="card p-4">
+        <div class="text-sm font-semibold text-green-400 mb-3">Adicionar Crédito / Dívida Existente</div>
+        <div class="space-y-3">
+          <input x-model="newCredit.description" type="text" placeholder="Descrição (ex: Custeio Soja BB)" class="input text-sm">
+          <input x-model="newCredit.institution" type="text" placeholder="Instituição financeira" class="input text-sm">
+          <input x-model="newCredit.value" type="number" step="0.01" placeholder="Valor financiado (R$)" class="input text-sm">
+          <input x-model="newCredit.annual_rate_pct" type="number" step="0.1" placeholder="Taxa anual (%)" class="input text-sm">
+          <select x-model="newCredit.payment_frequency" class="input text-sm">
+            <option value="monthly">Parcelas mensais</option>
+            <option value="annual">Parcelas anuais</option>
+          </select>
+          <div class="flex gap-2">
+            <input x-model="newCredit.start_date" type="date" class="input text-sm" title="Data de início">
+            <input x-model="newCredit.end_date" type="date" class="input text-sm" title="Data de vencimento final">
+          </div>
+          <div class="flex gap-2">
+            <input x-model="newCredit.total_installments" type="number" placeholder="Nº parcelas" class="input text-sm">
+            <input x-model="newCredit.installment_value" type="number" step="0.01" placeholder="Valor parcela (R$)" class="input text-sm">
+          </div>
+          <div class="flex gap-2">
+            <input x-model="newCredit.next_payment_date" type="date" class="input text-sm" title="Data da próxima parcela em aberto">
+            <input x-model="newCredit.paid_installments" type="number" min="0" placeholder="Parcelas já pagas" class="input text-sm">
+          </div>
+          <select x-model="newCredit.harvest_id" class="input text-sm">
+            <option value="">Vincular à safra (opcional)</option>
+            <template x-for="h in harvests" :key="h.id">
+              <option :value="h.id" x-text="h.crop_name + ' ' + (h.year_end ? h.year+'/'+h.year_end : h.year) + (h.field_name ? ' — '+h.field_name : '')"></option>
+            </template>
+          </select>
+          <select x-show="newCredit.payment_frequency === 'annual'" x-model="newCredit.annual_cost_harvest_id" class="input text-sm">
+            <option value="">Safra para custo da próxima parcela anual</option>
+            <template x-for="h in harvests" :key="h.id">
+              <option :value="h.id" x-text="h.crop_name + ' ' + (h.year_end ? h.year+'/'+h.year_end : h.year) + (h.field_name ? ' — '+h.field_name : '')"></option>
+            </template>
+          </select>
+          <input x-model="newCredit.notes" type="text" placeholder="Observações" class="input text-sm">
+          <button @click="addCredit()" class="btn-primary text-sm w-full">Cadastrar Crédito/Dívida</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Créditos Cadastrados -->
+    <div class="card p-4 mb-4">
+      <div class="text-sm font-semibold text-green-400 mb-3">Créditos Cadastrados</div>
+      <template x-if="!activeCredits.length">
+        <p class="text-xs text-gray-500">Nenhum crédito ativo</p>
+      </template>
+      <div class="space-y-2">
+        <template x-for="c in activeCredits" :key="c.id">
+          <div class="bg-[#1a2e1a] rounded p-3 text-xs">
+            <div class="flex justify-between items-start">
+              <div>
+                <div class="font-semibold text-white" x-text="c.description"></div>
+                <div class="text-gray-400" x-text="(c.institution||'') + ' · ' + c.annual_rate_pct + '% a.a. · ' + (c.payment_frequency === 'annual' ? 'anual' : 'mensal')"></div>
+                <div class="text-gray-400">Valor: <span class="text-white" x-text="'R$ ' + (c.value||0).toLocaleString('pt-BR',{minimumFractionDigits:2})"></span></div>
+              </div>
+              <div class="text-right">
+                <span class="px-1.5 py-0.5 rounded text-xs" :class="c.status==='ativo'?'bg-green-900 text-green-300':'bg-gray-700 text-gray-300'" x-text="c.status"></span>
+                <div class="text-gray-400 mt-1" x-show="c.next_payment_date">Prox: <span class="text-yellow-300" x-text="c.next_payment_date"></span></div>
+              </div>
+            </div>
+            <button @click="expandedCredit=(expandedCredit===c.id?null:c.id); if(expandedCredit===c.id) loadInstallments(c.id)"
+              class="mt-2 text-green-400 hover:text-green-300 text-xs underline">
+              <span x-text="expandedCredit===c.id ? '▲ Ocultar parcelas' : '▼ Ver parcelas'"></span>
+            </button>
+            <button @click="creditEditId=(creditEditId===c.id?null:c.id); creditEditData={description:c.description, institution:c.institution||'', value:c.value, annual_rate_pct:c.annual_rate_pct, payment_frequency:c.payment_frequency||'monthly', harvest_id:c.harvest_id||'', annual_cost_harvest_id:c.annual_cost_harvest_id||'', next_payment_date:c.next_payment_date||'', next_payment_value:c.next_payment_value||'', notes:c.notes||''}"
+              class="mt-2 ml-3 text-blue-400 hover:text-blue-300 text-xs underline">✏️ Editar</button>
+            <button @click="deleteCredit(c.id)" class="mt-2 ml-3 text-red-500 hover:text-red-300 text-xs underline">🗑️ Apagar</button>
+            <template x-if="creditEditId===c.id">
+              <div class="mt-2 grid grid-cols-2 gap-2 bg-[#0f1f0f] rounded p-2" @click.stop>
+                <input x-model="creditEditData.description" class="input text-xs col-span-2" placeholder="Descrição">
+                <input x-model="creditEditData.institution" class="input text-xs" placeholder="Instituição">
+                <input x-model="creditEditData.value" type="number" step="0.01" class="input text-xs" placeholder="Valor">
+                <input x-model="creditEditData.annual_rate_pct" type="number" step="0.1" class="input text-xs" placeholder="Taxa anual">
+                <select x-model="creditEditData.payment_frequency" class="input text-xs">
+                  <option value="monthly">Mensal</option>
+                  <option value="annual">Anual</option>
+                </select>
+                <select x-model="creditEditData.harvest_id" class="input text-xs">
+                  <option value="">Safra vinculada</option>
+                  <template x-for="h in harvests" :key="h.id">
+                    <option :value="h.id" x-text="h.crop_name + ' ' + (h.year_end ? h.year+'/'+h.year_end : h.year)"></option>
+                  </template>
+                </select>
+                <select x-model="creditEditData.annual_cost_harvest_id" class="input text-xs">
+                  <option value="">Safra custo anual</option>
+                  <template x-for="h in harvests" :key="h.id">
+                    <option :value="h.id" x-text="h.crop_name + ' ' + (h.year_end ? h.year+'/'+h.year_end : h.year)"></option>
+                  </template>
+                </select>
+                <input x-model="creditEditData.next_payment_date" type="date" class="input text-xs">
+                <input x-model="creditEditData.next_payment_value" type="number" step="0.01" class="input text-xs" placeholder="Próxima parcela">
+                <input x-model="creditEditData.notes" class="input text-xs col-span-2" placeholder="Observações">
+                <button @click="saveCreditEdit(c.id)" class="btn-primary text-xs py-1 col-span-2">Salvar crédito</button>
+              </div>
+            </template>
+            <template x-if="expandedCredit===c.id">
+              <div class="mt-2 space-y-1" @click.stop>
+                <template x-if="!creditInstallments[c.id] || !creditInstallments[c.id].length">
+                  <p class="text-gray-500">Sem parcelas registradas</p>
+                </template>
+                <template x-for="inst in (creditInstallments[c.id]||[])" :key="inst.id">
+                  <div class="bg-[#0f1f0f] rounded px-2 py-2">
+                    <div class="flex justify-between items-center gap-2">
+                      <div>
+                        <span class="text-gray-400">#<span x-text="inst.installment_number||inst.id"></span></span>
+                        <span class="ml-2" x-text="inst.due_date"></span>
+                        <span class="ml-2 text-white" x-text="'R$ '+(inst.value||0).toLocaleString('pt-BR',{minimumFractionDigits:2})"></span>
+                      </div>
+                      <div>
+                        <span x-show="inst.paid" class="text-green-400">✓ Pago</span>
+                        <button x-show="!inst.paid" @click="payInstallment(c.id, inst.id)"
+                          class="bg-green-700 hover:bg-green-600 text-white px-2 py-0.5 rounded text-xs">Pagar</button>
+                        <button x-show="inst.paid" @click="unpayInstallment(c.id, inst.id)"
+                          class="bg-yellow-700 hover:bg-yellow-600 text-white px-2 py-0.5 rounded text-xs">Estornar</button>
+                      </div>
+                    </div>
+                    <div class="mt-2 grid grid-cols-1 md:grid-cols-[120px_1fr_auto] gap-2 items-center">
+                      <span class="text-green-600">Safra pagamento</span>
+                      <select x-model="inst.harvest_id" class="input text-xs" @change="setInstallmentHarvest(c.id, inst)">
+                        <option value="">Não lançar custo</option>
+                        <template x-for="h in harvests" :key="h.id">
+                          <option :value="h.id" x-text="h.crop_name + ' ' + (h.year_end ? h.year+'/'+h.year_end : h.year) + (h.field_name ? ' — '+h.field_name : '')"></option>
+                        </template>
+                      </select>
+                      <span x-show="inst.production_cost_id" class="text-green-400 text-xs">custo lançado</span>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Próximos Vencimentos -->
+    <div class="card p-4 mb-4">
+      <div class="text-sm font-semibold text-green-400 mb-3">Próximos Vencimentos (30 dias)</div>
+      <template x-if="upcomingPayments.length">
+        <div class="space-y-2">
+          <template x-for="p in upcomingPayments" :key="p.id">
+            <div class="flex justify-between items-center py-2 border-b border-[#2d4a2d] text-sm">
+              <div>
+                <div x-text="p.financiamento"></div>
+                <div class="text-xs text-green-600" x-text="p.institution || ''"></div>
+              </div>
+              <div class="text-right">
+                <div class="font-bold text-yellow-400" x-text="fmt(p.value)"></div>
+                <div class="text-xs text-green-600" x-text="p.due_date"></div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+      <div x-show="!upcomingPayments.length" class="text-green-600 text-sm">Nenhum vencimento nos próximos 30 dias.</div>
+    </div>
+
+    <!-- Linhas Disponíveis -->
+    <div class="card p-4">
+      <div class="text-sm font-semibold text-green-400 mb-3">Linhas de Crédito Rural Disponíveis</div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <template x-for="l in creditLines" :key="l.id">
+          <div class="card-dark p-3 rounded">
+            <div class="flex justify-between items-start mb-1">
+              <div class="font-semibold text-sm" x-text="l.name"></div>
+              <span class="badge-verde px-2 py-0.5 rounded text-xs" x-text="l.annual_rate_pct + '% a.a.'"></span>
+            </div>
+            <div class="text-xs text-green-600 mb-1" x-text="l.program + ' · ' + l.institution"></div>
+            <div class="text-xs mb-1" x-text="l.description"></div>
+            <div class="text-xs text-green-600">
+              Limite: <span x-text="fmt(l.max_value)"></span> |
+              Prazo: <span x-text="l.term_months + ' meses'"></span>
+              <span x-show="l.grace_period_months"> | Carência: <span x-text="l.grace_period_months + ' meses'"></span></span>
+            </div>
+            <div class="text-xs text-yellow-600 mt-1" x-text="'Req: ' + (l.requirements||'—')"></div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================= DOCUMENTOS ========================= -->
+  <div x-show="activeTab === 'documents'" x-cloak>
+    <div class="card p-4">
+      <div class="flex justify-between items-center mb-4">
+        <div class="text-sm font-semibold text-green-400">Documentos</div>
+        <div class="text-xs text-green-600">Recebimento automático de documentos omitido nesta versão pública</div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-2 mb-4">
+        <select x-model="docFilters.status" class="input text-xs">
+          <option value="">Todos os status</option>
+          <option value="pending">Pendentes</option>
+          <option value="processed">Vinculados</option>
+        </select>
+        <select x-model="docFilters.type" class="input text-xs">
+          <option value="">Todos os tipos</option>
+          <option value="nota_fiscal">Nota fiscal</option>
+          <option value="nota_fiscal_graos">Nota/ticket de grãos</option>
+          <option value="comprovante_pagamento">Comprovante</option>
+          <option value="outro">Outro</option>
+        </select>
+        <select x-model="docFilters.harvest_id" class="input text-xs">
+          <option value="">Todas as safras</option>
+          <template x-for="h in harvests" :key="h.id">
+            <option :value="h.id" x-text="h.crop_name + ' ' + (h.year_end ? h.year+'/'+h.year_end : h.year)"></option>
+          </template>
+        </select>
+        <button @click="loadDocuments()" class="btn-ghost text-xs py-1">Filtrar</button>
+      </div>
+      <div class="space-y-3">
+        <template x-for="doc in documents" :key="doc.id">
+          <div class="card-dark p-3 rounded">
+            <div class="flex justify-between items-start">
+              <div>
+                <span :class="doc.processed ? 'badge-verde' : 'badge-amarelo'" class="px-2 py-0.5 rounded text-xs mr-2" x-text="doc.processed ? '✓ Vinculado' : '⏳ Pendente'"></span>
+                <span class="text-xs text-green-600" x-text="doc.type"></span>
+                <span class="text-xs text-green-600 ml-2" x-text="'#' + doc.id"></span>
+              </div>
+              <span class="text-xs text-green-600" x-text="doc.created_at"></span>
+            </div>
+            <template x-if="doc.extracted_data && typeof doc.extracted_data === 'object'">
+              <div class="mt-2 text-sm">
+                <template x-if="doc.extracted_data.fornecedor">
+                  <div class="text-green-300" x-text="'Fornecedor: ' + doc.extracted_data.fornecedor"></div>
+                </template>
+                <template x-if="doc.extracted_data.valor_total">
+                  <div class="font-bold text-green-400" x-text="'Valor: R$ ' + parseFloat(doc.extracted_data.valor_total).toFixed(2)"></div>
+                </template>
+                <template x-if="doc.extracted_data.favorecido">
+                  <div x-text="'Favorecido: ' + doc.extracted_data.favorecido"></div>
+                </template>
+                <template x-if="doc.extracted_data.categoria_custo">
+                  <div class="text-xs text-green-600" x-text="'Categoria: ' + doc.extracted_data.categoria_custo"></div>
+                </template>
+              </div>
+            </template>
+            <template x-if="!doc.processed">
+              <div class="mt-2 flex gap-2">
+                <select x-model="doc._harvestId" class="input text-xs w-48">
+                  <option value="">Vincular à safra...</option>
+                  <template x-for="h in harvests" :key="h.id">
+                    <option :value="h.id" x-text="h.crop_name + ' ' + (h.year_end ? h.year+'/'+h.year_end : h.year)"></option>
+                  </template>
+                </select>
+                <button @click="linkDocument(doc)" class="btn-primary text-xs px-3">Vincular</button>
+                <button @click="deleteDocument(doc.id)" class="text-xs text-red-500 hover:text-red-300 ml-2">🗑️ Apagar</button>
+              </div>
+            </template>
+          </div>
+        </template>
+        <div x-show="!documents.length" class="flex flex-col items-center py-10 gap-2">
+          <svg class="w-10 h-10 text-[#2d4a2d]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <p class="text-sm font-medium text-[#8aaa8a]">Nenhum documento recebido</p>
+          <p class="text-xs text-[#4b7a4b]">Recebimento automático de documentos omitido nesta versão pública</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /inner-content -->
+</div><!-- /main-content -->
+
+<!-- Bottom Nav (mobile) -->
+<nav class="bottom-nav">
+  <div class="bn-item" :class="activeTab==='dashboard'?'text-green-400':'text-[#4b7a4b]'" @click="activeTab='dashboard'">
+    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+    <span>Dashboard</span>
+  </div>
+  <div class="bn-item" :class="activeTab==='warehouse'?'text-green-400':'text-[#4b7a4b]'" @click="activeTab='warehouse'">
+    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"/></svg>
+    <span>Armazém</span>
+  </div>
+  <div class="bn-item" :class="activeTab==='harvests'?'text-green-400':'text-[#4b7a4b]'" @click="activeTab='harvests'">
+    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+    <span>Safras</span>
+  </div>
+  <div class="bn-item" :class="activeTab==='costs'?'text-green-400':'text-[#4b7a4b]'" @click="activeTab='costs'">
+    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    <span>Custos</span>
+  </div>
+  <div class="bn-item" :class="activeTab==='credit'?'text-green-400':'text-[#4b7a4b]'" @click="activeTab='credit'">
+    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+    <span>Crédito</span>
+  </div>
+</nav>
+
+<!-- Modal DRE -->
+<div x-show="dreData" x-cloak class="fixed inset-0 bg-black/70 z-40 flex items-start justify-center pt-8 px-4" @click.self="dreData = null">
+  <div class="bg-[#1a2e1a] border border-[#2d4a2d] rounded-xl w-full max-w-lg max-h-[85vh] overflow-y-auto p-6">
+    <div class="flex justify-between items-center mb-4">
+      <div>
+        <div class="font-bold text-green-300 text-lg" x-text="dreData && dreData.harvest ? dreData.harvest.crop_name + ' — ' + (dreData.harvest.field_name||'s/talhão') : ''"></div>
+        <div class="text-xs text-green-600" x-text="dreData && dreData.harvest ? (dreData.harvest.year_end ? dreData.harvest.year + '/' + dreData.harvest.year_end : dreData.harvest.year) + ' · ' + dreData.harvest.area_ha + ' ha' : ''"></div>
+      </div>
+      <div class="flex items-center gap-3">
+        <a x-show="dreData && dreData.harvest" :href="`/api/costs/harvests/${dreData.harvest.id}/report.pdf`" target="_blank" class="text-xs text-yellow-400 hover:text-yellow-300">PDF</a>
+        <button @click="dreData = null" class="text-green-600 hover:text-green-300 text-xl leading-none">&times;</button>
+      </div>
+    </div>
+
+    <template x-if="dreData">
+      <div class="space-y-3 text-sm">
+        <!-- Receita -->
+        <div class="card-dark rounded-lg p-3">
+          <div class="text-xs text-green-600 mb-2 font-semibold uppercase tracking-wide">Receita Bruta</div>
+          <div class="flex justify-between">
+            <span class="text-green-500">Vendas de grãos (<span x-text="dreData.sacas_vendidas"></span> sc)</span>
+            <span class="font-bold text-green-300" x-text="fmt(dreData.receita_bruta)"></span>
+          </div>
+          <template x-if="dreData.preco_medio_venda">
+            <div class="text-xs text-green-700 mt-1">Preço médio: <span x-text="fmt(dreData.preco_medio_venda)"></span>/sc</div>
+          </template>
+        </div>
+
+        <!-- Custos -->
+        <div class="card-dark rounded-lg p-3">
+          <div class="text-xs text-green-600 mb-2 font-semibold uppercase tracking-wide">(-) Custos de Produção</div>
+          <template x-for="[cat, val] in Object.entries(dreData.custos_por_categoria)" :key="cat">
+            <div class="flex justify-between py-0.5">
+              <span class="text-green-600 capitalize" x-text="cat"></span>
+              <span class="text-red-400" x-text="fmt(val)"></span>
+            </div>
+          </template>
+          <div class="flex justify-between border-t border-[#2d4a2d] mt-2 pt-2 font-bold">
+            <span>Total Custos</span>
+            <span class="text-red-300" x-text="fmt(dreData.total_custos)"></span>
+          </div>
+        </div>
+
+        <!-- Resultado bruto -->
+        <div class="flex justify-between px-3 py-2 rounded-lg bg-[#0f1f0f] font-bold">
+          <span class="text-green-500">(=) Resultado Operacional</span>
+          <span :class="dreData.resultado_bruto >= 0 ? 'text-green-300' : 'text-red-400'" x-text="fmt(dreData.resultado_bruto)"></span>
+        </div>
+
+        <!-- Encargos -->
+        <div class="card-dark rounded-lg p-3" x-show="dreData.encargos_financeiros > 0">
+          <div class="text-xs text-green-600 mb-2 font-semibold uppercase tracking-wide">(-) Encargos Financeiros</div>
+          <div class="flex justify-between">
+            <span class="text-green-600">Parcelas crédito rural pagas</span>
+            <span class="text-red-400" x-text="fmt(dreData.encargos_financeiros)"></span>
+          </div>
+        </div>
+
+        <!-- Resultado líquido -->
+        <div class="flex justify-between px-3 py-3 rounded-lg border-2 font-bold text-base"
+             :class="dreData.resultado_liquido >= 0 ? 'border-green-700 bg-green-900/30' : 'border-red-800 bg-red-900/20'">
+          <span>(=) Resultado Líquido</span>
+          <span :class="dreData.resultado_liquido >= 0 ? 'text-green-300' : 'text-red-400'" x-text="fmt(dreData.resultado_liquido)"></span>
+        </div>
+
+        <!-- Indicadores -->
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <div class="card-dark rounded-lg p-2 text-center">
+            <div class="text-xs text-green-600">Sacas produzidas</div>
+            <div class="font-bold" x-text="dreData.sacas_produzidas + ' sc'"></div>
+          </div>
+          <div class="card-dark rounded-lg p-2 text-center">
+            <div class="text-xs text-green-600">Custo/saca</div>
+            <div class="font-bold" x-text="dreData.custo_por_saca ? fmt(dreData.custo_por_saca) : '—'"></div>
+          </div>
+          <div class="card-dark rounded-lg p-2 text-center">
+            <div class="text-xs text-green-600">Receita/ha</div>
+            <div class="font-bold" x-text="fmt(dreData.receita_por_ha)"></div>
+          </div>
+          <div class="card-dark rounded-lg p-2 text-center">
+            <div class="text-xs text-green-600">Margem</div>
+            <div class="font-bold" :class="(dreData.margem_pct||0) >= 0 ? 'text-green-400' : 'text-red-400'"
+                 x-text="dreData.margem_pct !== null ? dreData.margem_pct + '%' : '—'"></div>
+          </div>
+        </div>
+
+        <div class="text-xs text-green-700 pt-1">* Receita baseada em vendas registradas no armazém. Sacas sem preço de venda não entram no cálculo.</div>
+      </div>
+    </template>
+  </div>
+</div>
+
+<!-- Toast -->
+<div x-show="toast.show" x-cloak
+     x-transition:enter="transition ease-out duration-200"
+     x-transition:enter-start="opacity-0 translate-y-3"
+     x-transition:enter-end="opacity-100 translate-y-0"
+     x-transition:leave="transition ease-in duration-150"
+     x-transition:leave-end="opacity-0 translate-y-2"
+     :class="toast.error ? 'toast-err' : 'toast-ok'"
+     class="toast-box fixed bottom-6 right-6 z-50">
+  <svg x-show="!toast.error" class="w-5 h-5 text-green-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+  <svg x-show="toast.error" class="w-5 h-5 text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+  <span x-text="toast.msg"></span>
+</div>
+
+<script>
+function agroboard() {
+  return {
+    activeTab: 'dashboard',
+    sidebarOpen: true,
+    tabs: [
+      { id: 'dashboard', label: 'Dashboard' },
+      { id: 'prices',    label: 'Preços CONAB' },
+      { id: 'warehouse', label: 'Armazém' },
+      { id: 'harvests',  label: 'Safras' },
+      { id: 'costs',     label: 'Custos' },
+      { id: 'applications', label: 'Aplicações' },
+      { id: 'credit',    label: 'Crédito Rural' },
+      { id: 'documents', label: 'Documentos' },
+    ],
+    lastUpdate: '—',
+    refreshing: false,
+    toast: { show: false, msg: '', error: false },
+    summary: {},
+    alerts: [],
+    selectedState: 'MT',
+    alert: { crop_id: '', direction: 'above', target_price: '', phone: '' },
+    chartCrop: null,
+    chartDays: 30,
+    priceChart: null,
+    warehouseStock: [],
+    warehouseHistory: [],
+    entry: { crop_id: '', quantity_sacks: '', moisture_pct: '', origin: '', entry_date: new Date().toISOString().slice(0,10) },
+    exit: { crop_id: '', quantity_sacks: '', price_per_sack: '', buyer: '', exit_date: new Date().toISOString().slice(0,10) },
+    harvests: [],
+    properties: [],
+    newHarvest: { crop_id: '', field_name: '', area_ha: '', year: new Date().getFullYear(), year_end: new Date().getFullYear()+1, season: '', planned_sacks_ha: '', property_id: '' },
+    harvestSummaries: {},
+    newCost: { harvest_id: '', category: '', description: '', supplier: '', total_value: '', cost_date: new Date().toISOString().slice(0,10) },
+    recentCosts: [],
+    applications: [],
+    appSummary: null,
+    appFilter: '',
+    appKinds: [
+      { id: 'herbicida', label: 'Herbicida', withdrawal: true },
+      { id: 'fungicida', label: 'Fungicida', withdrawal: true },
+      { id: 'inseticida', label: 'Inseticida', withdrawal: true },
+      { id: 'dessecacao', label: 'Dessecação', withdrawal: true },
+      { id: 'fertilizante', label: 'Fertilizante', withdrawal: false },
+      { id: 'adubacao_cobertura', label: 'Adubação de cobertura', withdrawal: false },
+      { id: 'calagem', label: 'Calagem', withdrawal: false },
+      { id: 'semeadura', label: 'Semeadura', withdrawal: false },
+      { id: 'tratamento_semente', label: 'Tratamento de semente', withdrawal: false },
+      { id: 'outro', label: 'Outro', withdrawal: false },
+    ],
+    newApp: { harvest_id: '', kind: '', product: '', dose_per_ha: '', unit: 'L', app_date: new Date().toISOString().slice(0,10), area_ha: '', withdrawal_days: '', operator: '', notes: '' },
+    calc: { harvest_id: '', crop_id: '', area_ha: '', total_cost: '' },
+    calcResult: null,
+    creditLines: [],
+    upcomingPayments: [],
+    sim: { value: '', annual_rate_pct: '', payment_frequency: 'monthly', term_months: '', grace_period_months: 0 },
+    simResult: null,
+    newCredit: { description: '', institution: '', value: '', annual_rate_pct: '', payment_frequency: 'monthly', start_date: new Date().toISOString().slice(0,10), end_date: '', total_installments: '', installment_value: '', paid_installments: '', next_payment_date: '', harvest_id: '', annual_cost_harvest_id: '', notes: '' },
+    debtPosition: null,
+    activeCredits: [],
+    creditInstallments: {},
+    expandedCredit: null,
+    creditEditId: null,
+    creditEditData: {},
+    harvestEditId: null,
+    harvestEditData: {},
+    dreData: null,
+    costBreakdown: null,
+    costEditId: null,
+    costEditData: {},
+    documents: [],
+    docFilters: { status: '', type: '', harvest_id: '' },
+    accountMenuOpen: false,
+    currentUser: {},
+    profileModal: { open: false, tab: 'info', loading: false, error: '', success: '' },
+    profileForm: { name: '' },
+    passwordForm: { current_password: '', new_password: '', confirm_password: '' },
+    stateForm: { value: 'MT' },
+
+    async init() {
+      this.selectedState = localStorage.getItem('conab_state') || 'MT'
+      this.stateForm.value = this.selectedState
+      await this.loadMe()
+      await this.loadSummary()
+      await this.loadAlerts()
+      await this.loadWarehouseStock()
+      await this.loadWarehouseHistory()
+      await this.loadHarvests()
+      await this.loadProperties()
+      await this.loadRecentCosts()
+      await this.loadCreditLines()
+      await this.loadUpcomingPayments()
+      await this.loadActiveCredits()
+      await this.loadDocuments()
+      this.lastUpdate = new Date().toLocaleTimeString('pt-BR')
+    },
+
+    async loadMe() {
+      try {
+        const r = await csrfFetch('/api/me')
+        if (r.ok) this.currentUser = await r.json()
+      } catch {}
+    },
+
+    openProfileModal(tab) {
+      this.profileModal = { open: true, tab, loading: false, error: '', success: '' }
+      if (tab === 'info') {
+        this.profileForm = { name: this.currentUser.name || '' }
+      } else if (tab === 'password') {
+        this.passwordForm = { current_password: '', new_password: '', confirm_password: '' }
+      } else if (tab === 'state') {
+        this.stateForm.value = this.selectedState
+      }
+    },
+
+    async saveProfile() {
+      this.profileModal.loading = true
+      this.profileModal.error = ''
+      this.profileModal.success = ''
+      try {
+        const r = await csrfFetch('/api/profile', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(this.profileForm)
+        })
+        const data = await r.json()
+        if (!r.ok) { this.profileModal.error = data.detail || 'Erro ao salvar.'; return }
+        this.currentUser = { ...this.currentUser, ...this.profileForm }
+        this.profileModal.success = 'Dados atualizados com sucesso.'
+      } catch { this.profileModal.error = 'Erro de conexão.' }
+      finally { this.profileModal.loading = false }
+    },
+
+    async savePassword() {
+      this.profileModal.loading = true
+      this.profileModal.error = ''
+      this.profileModal.success = ''
+      try {
+        const r = await csrfFetch('/api/profile/password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(this.passwordForm)
+        })
+        const data = await r.json()
+        if (!r.ok || !data.ok) { this.profileModal.error = data.detail || 'Erro ao alterar senha.'; return }
+        this.profileModal.success = 'Senha alterada com sucesso.'
+        this.passwordForm = { current_password: '', new_password: '', confirm_password: '' }
+      } catch { this.profileModal.error = 'Erro de conexão.' }
+      finally { this.profileModal.loading = false }
+    },
+
+    saveState() {
+      this.selectedState = this.stateForm.value
+      localStorage.setItem('conab_state', this.selectedState)
+      this.profileModal.success = `Estado atualizado para ${this.selectedState}.`
+      setTimeout(() => { this.profileModal.open = false }, 900)
+    },
+
+    async api(method, path, body) {
+      const opts = { method, headers: { 'Content-Type': 'application/json' } }
+      if (body) opts.body = JSON.stringify(body)
+      const r = await csrfFetch(path, opts)
+      if (r.status === 401) {
+        window.location.href = '/login'
+        throw new Error('Login necessário')
+      }
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({ detail: r.statusText }))
+        throw new Error(err.detail || r.statusText)
+      }
+      return r.json()
+    },
+
+    showToast(msg, error=false) {
+      this.toast = { show: true, msg, error }
+      setTimeout(() => this.toast.show = false, 3500)
+    },
+
+    fmt(v) {
+      if (v === null || v === undefined) return '—'
+      return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v)
+    },
+
+    getPriceByCrop(crop) {
+      const p = (this.summary.prices || []).find(x => x.crop_id === crop)
+      return p ? p.price_per_sack : null
+    },
+
+    async loadSummary() {
+      try { this.summary = await this.api('GET', '/api/dashboard/summary') } catch {}
+    },
+
+    async refreshPrices() {
+      this.refreshing = true
+      try {
+        await this.api('POST', `/api/grains/prices/refresh?state=${this.selectedState}`)
+        await this.loadSummary()
+        this.lastUpdate = new Date().toLocaleTimeString('pt-BR')
+        this.showToast('Preços atualizados!')
+      } catch (e) {
+        this.showToast('Erro: ' + e.message, true)
+      }
+      this.refreshing = false
+    },
+
+    async loadAlerts() {
+      try { this.alerts = await this.api('GET', '/api/grains/alerts') } catch {}
+    },
+
+    async createAlert() {
+      try {
+        await this.api('POST', '/api/grains/alerts', {
+          crop_id: this.alert.crop_id,
+          target_price: parseFloat(this.alert.target_price),
+          direction: this.alert.direction,
+          phone: this.alert.phone,
+        })
+        this.showToast('Alerta criado!')
+        await this.loadAlerts()
+        this.alert = { crop_id: '', direction: 'above', target_price: '', phone: '' }
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async deleteAlert(id) {
+      try { await this.api('DELETE', `/api/grains/alerts/${id}`); await this.loadAlerts() } catch {}
+    },
+
+    async loadChart(crop, days) {
+      this.chartCrop = crop
+      this.chartDays = days || this.chartDays
+      try {
+        const data = await this.api('GET', `/api/grains/history/${crop}?days=${this.chartDays}`)
+        this.$nextTick(() => this.renderChart(data))
+      } catch {}
+    },
+
+    renderChart(data) {
+      const ctx = document.getElementById('priceChart')
+      if (!ctx) return
+      if (this.priceChart) this.priceChart.destroy()
+      this.priceChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.map(d => d.reference_date),
+          datasets: [{ label: 'R$/saca', data: data.map(d => d.price_per_sack),
+            borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.1)',
+            tension: 0.3, fill: true, pointRadius: 3, pointBackgroundColor: '#22c55e' }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#162616', borderColor: '#2d4a2d', borderWidth: 1,
+              titleColor: '#8aaa8a', bodyColor: '#e8f0e8', padding: 10, cornerRadius: 8
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#4b7a4b', font: { size: 11 } }, grid: { color: '#1e341e' } },
+            y: { ticks: { color: '#4b7a4b', font: { size: 11 }, callback: v => 'R$ '+v }, grid: { color: '#1e341e' } }
+          }
+        }
+      })
+    },
+
+    async loadWarehouseStock() {
+      try { this.warehouseStock = await this.api('GET', '/api/warehouse/stock') } catch {}
+    },
+
+    async loadWarehouseHistory() {
+      try {
+        const entries = (await this.api('GET', '/api/warehouse/entries')).map(e => ({...e, tipo:'entrada'}))
+        const exits   = (await this.api('GET', '/api/warehouse/exits')).map(e => ({...e, tipo:'saida'}))
+        this.warehouseHistory = [...entries, ...exits].sort((a,b) =>
+          (b.entry_date||b.exit_date).localeCompare(a.entry_date||a.exit_date)
+        ).slice(0,30)
+      } catch {}
+    },
+
+    async addEntry() {
+      try {
+        await this.api('POST', '/api/warehouse/entries', {
+          crop_id: this.entry.crop_id,
+          quantity_sacks: parseFloat(this.entry.quantity_sacks),
+          moisture_pct: this.entry.moisture_pct ? parseFloat(this.entry.moisture_pct) : null,
+          origin: this.entry.origin || null,
+          entry_date: this.entry.entry_date,
+        })
+        this.showToast('Entrada registrada!')
+        await this.loadWarehouseStock()
+        await this.loadWarehouseHistory()
+        await this.loadSummary()
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async addExit() {
+      try {
+        await this.api('POST', '/api/warehouse/exits', {
+          crop_id: this.exit.crop_id,
+          quantity_sacks: parseFloat(this.exit.quantity_sacks),
+          price_per_sack: this.exit.price_per_sack ? parseFloat(this.exit.price_per_sack) : null,
+          buyer: this.exit.buyer || null,
+          exit_date: this.exit.exit_date,
+        })
+        this.showToast('Saída registrada!')
+        await this.loadWarehouseStock()
+        await this.loadWarehouseHistory()
+        await this.loadSummary()
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async loadHarvests() {
+      try { this.harvests = await this.api('GET', '/api/costs/harvests') } catch {}
+    },
+
+    async loadProperties() {
+      try { this.properties = await this.api('GET', '/api/properties/') } catch {}
+    },
+
+    propertyName(id) {
+      const p = this.properties.find(p => p.id === id)
+      return p ? p.name : ''
+    },
+
+    async createHarvest() {
+      try {
+        await this.api('POST', '/api/costs/harvests', {
+          crop_id: this.newHarvest.crop_id,
+          field_name: this.newHarvest.field_name || null,
+          area_ha: parseFloat(this.newHarvest.area_ha),
+          year: parseInt(this.newHarvest.year),
+          year_end: this.newHarvest.year_end ? parseInt(this.newHarvest.year_end) : null,
+          season: this.newHarvest.season || null,
+          planned_sacks_ha: this.newHarvest.planned_sacks_ha ? parseFloat(this.newHarvest.planned_sacks_ha) : null,
+          property_id: this.newHarvest.property_id || null,
+        })
+        this.showToast('Safra criada!')
+        await this.loadHarvests()
+        this.newHarvest = { crop_id: '', field_name: '', area_ha: '', year: new Date().getFullYear(), year_end: new Date().getFullYear()+1, season: '', planned_sacks_ha: '', property_id: '' }
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async loadHarvestDetail(id) {
+      try {
+        const s = await this.api('GET', `/api/costs/harvests/${id}/summary`)
+        this.harvestSummaries = { ...this.harvestSummaries, [id]: s }
+      } catch {}
+    },
+
+    appKindHasWithdrawal(kind) {
+      return !!(this.appKinds.find(k => k.id === kind) || {}).withdrawal
+    },
+
+    appHarvestArea(id) {
+      const h = this.harvests.find(x => x.id == id)
+      return h ? h.area_ha : 0
+    },
+
+    appTotalPreview() {
+      const area = parseFloat(this.newApp.area_ha) || this.appHarvestArea(this.newApp.harvest_id)
+      const total = (parseFloat(this.newApp.dose_per_ha) || 0) * area
+      return area ? total.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' ' + this.newApp.unit : '—'
+    },
+
+    appDate(iso) { return iso ? iso.split('-').reverse().join('/') : '—' },
+    appToday() { return new Date().toISOString().slice(0, 10) },
+
+    async loadApplications() {
+            try {
+        const q = this.appFilter ? `?harvest_id=${this.appFilter}` : ''
+        this.applications = await this.api('GET', '/api/applications' + q)
+        this.appSummary = this.appFilter
+          ? await this.api('GET', `/api/applications/summary?harvest_id=${this.appFilter}`)
+          : null
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async addApplication() {
+      const n = this.newApp
+      if (!n.harvest_id || !n.kind || !n.product || !n.dose_per_ha) {
+        return this.showToast('Preencha safra, tipo, produto e dose.', true)
+      }
+      try {
+        await this.api('POST', '/api/applications', {
+          harvest_id: parseInt(n.harvest_id),
+          app_date: n.app_date,
+          kind: n.kind,
+          product: n.product,
+          dose_per_ha: parseFloat(n.dose_per_ha),
+          unit: n.unit,
+          area_ha: n.area_ha ? parseFloat(n.area_ha) : null,
+          withdrawal_days: this.appKindHasWithdrawal(n.kind) && n.withdrawal_days !== '' ? parseInt(n.withdrawal_days) : null,
+          operator: n.operator || null,
+          notes: n.notes || null,
+        })
+        this.showToast('Aplicação registrada!')
+        this.appFilter = String(n.harvest_id)
+        this.newApp = { ...this.newApp, product: '', dose_per_ha: '', area_ha: '', withdrawal_days: '', operator: '', notes: '' }
+        await this.loadApplications()
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async deleteApplication(a) {
+      if (!confirm('Apagar este registro de aplicação? Esta ação não pode ser desfeita.')) return
+      try {
+        await this.api('DELETE', `/api/applications/${a.id}`)
+        this.showToast('Aplicação apagada.')
+        await this.loadApplications()
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async loadRecentCosts() {
+      try { this.recentCosts = await this.api('GET', '/api/costs/entries') } catch {}
+    },
+
+    async addCost() {
+      try {
+        await this.api('POST', '/api/costs/entries', {
+          harvest_id: parseInt(this.newCost.harvest_id),
+          category: this.newCost.category,
+          description: this.newCost.description,
+          supplier: this.newCost.supplier || null,
+          total_value: parseFloat(this.newCost.total_value),
+          cost_date: this.newCost.cost_date,
+        })
+        this.showToast('Custo lançado!')
+        await this.loadRecentCosts()
+        await this.loadSummary()
+        await this.loadCostBreakdown(this.newCost.harvest_id)
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async runCalculator() {
+      try {
+        this.calcResult = await this.api('GET',
+          `/api/costs/calculator?crop_id=${this.calc.crop_id}&area_ha=${this.calc.area_ha}&total_cost=${this.calc.total_cost}`)
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async selectCalcHarvest(id) {
+      const h = this.harvests.find(x => x.id == id)
+      if (!h) { this.calc.crop_id = ''; this.calc.area_ha = ''; this.calc.total_cost = ''; return }
+      this.calc.crop_id = h.crop_id
+      this.calc.area_ha = h.area_ha
+      if (!this.harvestSummaries[id]) await this.loadHarvestDetail(id)
+      this.calc.total_cost = this.harvestSummaries[id]?.custo_total || ''
+    },
+
+    async loadCreditLines() {
+      try { this.creditLines = await this.api('GET', '/api/credit/lines') } catch {}
+    },
+
+    async loadUpcomingPayments() {
+      try { this.upcomingPayments = await this.api('GET', '/api/credit/active/upcoming?days=30') } catch {}
+    },
+
+    async simulate() {
+      try {
+        this.simResult = await this.api('GET',
+          `/api/credit/simulate?value=${this.sim.value}&annual_rate_pct=${this.sim.annual_rate_pct}&term_months=${this.sim.term_months}&grace_period_months=${this.sim.grace_period_months}&payment_frequency=${this.sim.payment_frequency}`)
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async addCredit() {
+      if (!this.newCredit.description || !this.newCredit.value || !this.newCredit.annual_rate_pct) {
+        this.showToast('Preencha descrição, valor e taxa', true); return
+      }
+      try {
+        const result = await this.api('POST', '/api/credit/active', {
+          description: this.newCredit.description,
+          institution: this.newCredit.institution || null,
+          value: parseFloat(this.newCredit.value),
+          annual_rate_pct: parseFloat(this.newCredit.annual_rate_pct),
+          payment_frequency: this.newCredit.payment_frequency,
+          start_date: this.newCredit.start_date,
+          end_date: this.newCredit.end_date || this.newCredit.start_date,
+          total_installments: this.newCredit.total_installments ? parseInt(this.newCredit.total_installments) : null,
+          installment_value: this.newCredit.installment_value ? parseFloat(this.newCredit.installment_value) : null,
+          paid_installments: this.newCredit.paid_installments ? parseInt(this.newCredit.paid_installments) : 0,
+          next_payment_date: this.newCredit.next_payment_date || null,
+          next_payment_value: this.newCredit.installment_value ? parseFloat(this.newCredit.installment_value) : null,
+          harvest_id: this.newCredit.harvest_id ? parseInt(this.newCredit.harvest_id) : null,
+          annual_cost_harvest_id: this.newCredit.annual_cost_harvest_id ? parseInt(this.newCredit.annual_cost_harvest_id) : null,
+          notes: this.newCredit.notes || null,
+        })
+        const projection = result.annual_cost_projection || {}
+        if (this.newCredit.payment_frequency === 'annual' && projection.reason === 'no_next_harvest') {
+          this.showToast('Crédito cadastrado. Cadastre a próxima safra para projetar a parcela anual como custo.')
+        } else {
+          this.showToast('Crédito cadastrado!')
+        }
+        await this.loadUpcomingPayments()
+        await this.loadSummary()
+        await this.loadActiveCredits()
+        await this.loadRecentCosts()
+        await this.loadDebtPosition()
+        this.newCredit = { description: '', institution: '', value: '', annual_rate_pct: '', payment_frequency: 'monthly', start_date: new Date().toISOString().slice(0,10), end_date: '', total_installments: '', installment_value: '', paid_installments: '', next_payment_date: '', harvest_id: '', annual_cost_harvest_id: '', notes: '' }
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async loadDebtPosition() {
+      try {
+        this.debtPosition = await this.api('GET', '/api/credit/debt-position')
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async loadDocuments() {
+      try {
+        const p = new URLSearchParams()
+        if (this.docFilters.status) p.append('status', this.docFilters.status)
+        if (this.docFilters.type) p.append('type', this.docFilters.type)
+        if (this.docFilters.harvest_id) p.append('harvest_id', this.docFilters.harvest_id)
+        const qs = p.toString()
+        this.documents = await this.api('GET', `/api/documents/${qs ? '?' + qs : ''}`)
+      } catch {}
+    },
+
+    async loadActiveCredits() {
+      try { this.activeCredits = await this.api('GET', '/api/credit/active') } catch {}
+    },
+
+    async loadInstallments(creditId) {
+      try {
+        const data = await this.api('GET', `/api/credit/active/${creditId}/installments`)
+        this.creditInstallments = { ...this.creditInstallments, [creditId]: data }
+      } catch {}
+    },
+
+    async setInstallmentHarvest(creditId, inst) {
+      try {
+        await this.api('PATCH', `/api/credit/active/${creditId}/installments/${inst.id}/harvest`, {
+          harvest_id: inst.harvest_id ? parseInt(inst.harvest_id) : null,
+        })
+        this.showToast(inst.harvest_id ? 'Parcela lançada como custo da safra.' : 'Custo da parcela removido.')
+        await this.loadInstallments(creditId)
+        await this.loadRecentCosts()
+        await this.loadSummary()
+        await this.loadDebtPosition()
+        if (inst.harvest_id) await this.loadCostBreakdown(inst.harvest_id)
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async payInstallment(creditId, instId) {
+      const today = new Date().toISOString().slice(0,10)
+      try {
+        await this.api('PATCH', `/api/credit/active/${creditId}/installments/${instId}/pay`, { paid_date: today })
+        this.showToast('Parcela paga!')
+        await this.loadInstallments(creditId)
+        await this.loadActiveCredits()
+        await this.loadUpcomingPayments()
+        await this.loadRecentCosts()
+        await this.loadDebtPosition()
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async unpayInstallment(creditId, instId) {
+      if (!confirm('Estornar o pagamento desta parcela?')) return
+      try {
+        await this.api('PATCH', `/api/credit/active/${creditId}/installments/${instId}/unpay`)
+        this.showToast('Pagamento estornado.')
+        await this.loadInstallments(creditId)
+        await this.loadActiveCredits()
+        await this.loadUpcomingPayments()
+        await this.loadDebtPosition()
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async saveCreditEdit(id) {
+      try {
+        await this.api('PATCH', `/api/credit/active/${id}`, {
+          description: this.creditEditData.description || null,
+          institution: this.creditEditData.institution || null,
+          value: this.creditEditData.value ? parseFloat(this.creditEditData.value) : null,
+          annual_rate_pct: this.creditEditData.annual_rate_pct ? parseFloat(this.creditEditData.annual_rate_pct) : null,
+          payment_frequency: this.creditEditData.payment_frequency || null,
+          harvest_id: this.creditEditData.harvest_id ? parseInt(this.creditEditData.harvest_id) : null,
+          annual_cost_harvest_id: this.creditEditData.annual_cost_harvest_id ? parseInt(this.creditEditData.annual_cost_harvest_id) : null,
+          next_payment_date: this.creditEditData.next_payment_date || null,
+          next_payment_value: this.creditEditData.next_payment_value ? parseFloat(this.creditEditData.next_payment_value) : null,
+          notes: this.creditEditData.notes || null,
+        })
+        this.creditEditId = null
+        this.showToast('Crédito atualizado!')
+        await this.loadActiveCredits()
+        await this.loadRecentCosts()
+        await this.loadDebtPosition()
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async deleteCredit(id) {
+      if (!confirm('Apagar este crédito e suas parcelas? Custos financeiros automáticos também serão removidos.')) return
+      try {
+        await this.api('DELETE', `/api/credit/active/${id}`)
+        this.showToast('Crédito apagado.')
+        if (this.expandedCredit === id) this.expandedCredit = null
+        if (this.creditEditId === id) this.creditEditId = null
+        await this.loadActiveCredits()
+        await this.loadUpcomingPayments()
+        await this.loadRecentCosts()
+        await this.loadDebtPosition()
+        await this.loadSummary()
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async saveHarvestUpdate(id) {
+      try {
+        await this.api('PATCH', `/api/costs/harvests/${id}`, this.harvestEditData)
+        this.showToast('Safra atualizada!')
+        this.harvestEditId = null
+        await this.loadHarvests()
+        await this.loadSummary()
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async saveCostEdit(id) {
+      try {
+        const p = new URLSearchParams()
+        if (this.costEditData.description) p.append('description', this.costEditData.description)
+        if (this.costEditData.category)    p.append('category', this.costEditData.category)
+        if (this.costEditData.total_value) p.append('total_value', this.costEditData.total_value)
+        if (this.costEditData.cost_date)   p.append('cost_date', this.costEditData.cost_date)
+        if (this.costEditData.supplier)    p.append('supplier', this.costEditData.supplier)
+        await csrfFetch(`/api/costs/entries/${id}?${p.toString()}`, {method:'PATCH'})
+        this.costEditId = null
+        this.showToast('Custo atualizado!')
+        await this.loadRecentCosts()
+        await this.loadCostBreakdown(this.newCost.harvest_id)
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async deleteCost(cost) {
+      if (!confirm('Apagar este custo permanentemente? Esta ação não pode ser desfeita.')) return
+      try {
+        await this.api('DELETE', `/api/costs/entries/${cost.id}`)
+        if (this.costEditId === cost.id) this.costEditId = null
+        this.showToast('Custo apagado.')
+        await this.loadRecentCosts()
+        await this.loadSummary()
+        await this.loadDebtPosition()
+        const harvestId = this.newCost.harvest_id || cost.harvest_id
+        if (harvestId) await this.loadCostBreakdown(harvestId)
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async loadCostBreakdown(id) {
+      if (!id) { this.costBreakdown = null; return }
+      try {
+        this.costBreakdown = await this.api('GET', `/api/costs/harvests/${id}/summary`)
+      } catch { this.costBreakdown = null }
+    },
+
+    async loadDRE(id) {
+      try {
+        this.dreData = await this.api('GET', `/api/costs/harvests/${id}/dre`)
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async deleteDocument(id) {
+      if (!confirm('Apagar documento permanentemente? Esta ação não pode ser desfeita.')) return
+      try {
+        await this.api('DELETE', `/api/documents/${id}`)
+        this.showToast('Documento apagado.')
+        await this.loadDocuments()
+      } catch (e) { this.showToast(e.message, true) }
+    },
+
+    async linkDocument(doc) {
+      if (!doc._harvestId) { this.showToast('Selecione uma safra', true); return }
+      const extracted = doc.extracted_data || {}
+      const category = extracted.categoria_custo || 'outros'
+      try {
+        await this.api('POST', `/api/documents/${doc.id}/link-to-cost`, {
+          harvest_id: parseInt(doc._harvestId),
+          category,
+        })
+        this.showToast('Documento vinculado ao custo de produção!')
+        await this.loadDocuments()
+        await this.loadRecentCosts()
+        await this.loadSummary()
+      } catch (e) { this.showToast(e.message, true) }
+    },
+  }
+}
+</script>
+
+<!-- Profile Modal -->
+<div x-show="profileModal.open" x-cloak
+     class="fixed inset-0 z-[100] flex items-center justify-center p-4"
+     style="background:rgba(0,0,0,.7);">
+  <div class="w-full max-w-md rounded-2xl border border-[#2d4a2d] shadow-2xl" style="background:#0f1a0f;"
+       @click.away="profileModal.open=false">
+    <!-- Header -->
+    <div class="flex items-center justify-between px-6 py-4 border-b border-[#1e341e]">
+      <h2 class="text-base font-semibold text-[#e8f0e8]"
+          x-text="profileModal.tab==='info'?'Dados da conta':profileModal.tab==='password'?'Alterar senha':'Estado CONAB'"></h2>
+      <button @click="profileModal.open=false" class="text-[#4b7a4b] hover:text-[#8aaa8a] transition-colors">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <!-- Tab nav -->
+    <div class="flex border-b border-[#1e341e]">
+      <button @click="openProfileModal('info')"
+              class="flex-1 py-2.5 text-xs font-semibold transition-colors"
+              :class="profileModal.tab==='info'?'text-green-400 border-b-2 border-green-400':'text-[#4b7a4b] hover:text-[#8aaa8a]'">Dados</button>
+      <button @click="openProfileModal('password')"
+              class="flex-1 py-2.5 text-xs font-semibold transition-colors"
+              :class="profileModal.tab==='password'?'text-green-400 border-b-2 border-green-400':'text-[#4b7a4b] hover:text-[#8aaa8a]'">Senha</button>
+      <button @click="openProfileModal('state')"
+              class="flex-1 py-2.5 text-xs font-semibold transition-colors"
+              :class="profileModal.tab==='state'?'text-green-400 border-b-2 border-green-400':'text-[#4b7a4b] hover:text-[#8aaa8a]'">Estado CONAB</button>
+    </div>
+    <!-- Body -->
+    <div class="px-6 py-5 space-y-4">
+      <!-- Feedback -->
+      <div x-show="profileModal.error" class="flex items-center gap-2 rounded-lg border border-red-800 bg-red-950/40 px-3 py-2.5 text-sm text-red-300" x-text="profileModal.error"></div>
+      <div x-show="profileModal.success" class="flex items-center gap-2 rounded-lg border border-green-800 bg-green-950/40 px-3 py-2.5 text-sm text-green-300" x-text="profileModal.success"></div>
+
+      <!-- TAB: Info -->
+      <template x-if="profileModal.tab==='info'">
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-[#8aaa8a] mb-1.5">Nome</label>
+            <input class="input" type="text" x-model="profileForm.name" placeholder="Seu nome">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#8aaa8a] mb-1.5">Email</label>
+            <input class="input opacity-50" type="email" :value="currentUser.email" disabled>
+            <p class="text-xs text-[#2d4a2d] mt-1">Email não pode ser alterado.</p>
+          </div>
+          <button @click="saveProfile()" :disabled="profileModal.loading"
+                  class="btn-primary w-full" x-text="profileModal.loading?'Salvando...':'Salvar dados'"></button>
+        </div>
+      </template>
+
+      <!-- TAB: Password -->
+      <template x-if="profileModal.tab==='password'">
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-[#8aaa8a] mb-1.5">Senha atual</label>
+            <input class="input" type="password" x-model="passwordForm.current_password" placeholder="••••••••">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#8aaa8a] mb-1.5">Nova senha</label>
+            <input class="input" type="password" x-model="passwordForm.new_password" placeholder="Mínimo 8 caracteres">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#8aaa8a] mb-1.5">Confirmar nova senha</label>
+            <input class="input" type="password" x-model="passwordForm.confirm_password" placeholder="Repita a nova senha">
+          </div>
+          <button @click="savePassword()" :disabled="profileModal.loading"
+                  class="btn-primary w-full" x-text="profileModal.loading?'Alterando...':'Alterar senha'"></button>
+        </div>
+      </template>
+
+      <!-- TAB: State -->
+      <template x-if="profileModal.tab==='state'">
+        <div class="space-y-4">
+          <p class="text-sm text-[#8aaa8a]">Selecione o estado para busca de preços CONAB.</p>
+          <div>
+            <label class="block text-xs font-medium text-[#8aaa8a] mb-1.5">Estado</label>
+            <select class="input" x-model="stateForm.value">
+              <option value="AC">AC – Acre</option>
+              <option value="AL">AL – Alagoas</option>
+              <option value="AM">AM – Amazonas</option>
+              <option value="AP">AP – Amapá</option>
+              <option value="BA">BA – Bahia</option>
+              <option value="CE">CE – Ceará</option>
+              <option value="DF">DF – Distrito Federal</option>
+              <option value="ES">ES – Espírito Santo</option>
+              <option value="GO">GO – Goiás</option>
+              <option value="MA">MA – Maranhão</option>
+              <option value="MG">MG – Minas Gerais</option>
+              <option value="MS">MS – Mato Grosso do Sul</option>
+              <option value="MT">MT – Mato Grosso</option>
+              <option value="PA">PA – Pará</option>
+              <option value="PB">PB – Paraíba</option>
+              <option value="PE">PE – Pernambuco</option>
+              <option value="PI">PI – Piauí</option>
+              <option value="PR">PR – Paraná</option>
+              <option value="RJ">RJ – Rio de Janeiro</option>
+              <option value="RN">RN – Rio Grande do Norte</option>
+              <option value="RO">RO – Rondônia</option>
+              <option value="RR">RR – Roraima</option>
+              <option value="RS">RS – Rio Grande do Sul</option>
+              <option value="SC">SC – Santa Catarina</option>
+              <option value="SE">SE – Sergipe</option>
+              <option value="SP">SP – São Paulo</option>
+              <option value="TO">TO – Tocantins</option>
+            </select>
+          </div>
+          <button @click="saveState()" class="btn-primary w-full">Salvar estado</button>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
+</body>
+</html>

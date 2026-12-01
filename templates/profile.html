@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgroBoard — Perfil</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: Inter, system-ui, sans-serif; background: #0a120a; color: #e8f0e8; }
+    .card { background: #111e11; border: 1px solid #1e3a1e; border-radius: 12px; }
+    .section { background: #0e1a0e; border: 1px solid #1a2e1a; border-radius: 10px; padding: 16px; }
+    .input { background: #0d180d; border: 1px solid #2d4a2d; color: #e8f0e8; border-radius: 8px; padding: 10px 12px; width: 100%; font-size: 14px; font-family: inherit; }
+    .input:focus { outline: none; border-color: #4ade80; }
+    .btn-primary { background: #1a6b2a; color: #fff; border-radius: 8px; padding: 10px 18px; font-weight: 600; font-size: 14px; border: none; cursor: pointer; }
+    .btn-primary:hover { background: #22803a; }
+    .btn-ghost { background: transparent; color: #4ade80; border: 1px solid #2d4a2d; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .btn-ghost:hover { border-color: #4ade80; }
+    .btn-danger { background: transparent; color: #f87171; border: 1px solid #3a1a1a; border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .btn-danger:hover { background: #3a1a1a; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 20px; }
+    .badge-green { background: #0e2510; border: 1px solid #2d4a2d; color: #4ade80; }
+    .badge-yellow { background: #2a1f00; border: 1px solid #4a3600; color: #fbbf24; }
+    .badge-blue { background: #0a1a2e; border: 1px solid #1a3a5a; color: #60a5fa; }
+    .plan-chip { font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 20px; text-transform: uppercase; letter-spacing: .05em; }
+  </style>
+  <script src="/static/csrf.js"></script>
+</head>
+<body class="min-h-screen py-8 px-4">
+  <div class="max-w-lg mx-auto">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl border border-green-800 bg-green-900/30 flex items-center justify-center">
+          <svg class="w-5 h-5 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+          </svg>
+        </div>
+        <span class="font-bold text-green-400">AgroBoard</span>
+      </div>
+      <a href="/" class="text-sm text-green-700 hover:text-green-400">← Dashboard</a>
+    </div>
+
+    <!-- Alerts -->
+    <div id="msg-ok" class="hidden mb-4 rounded-lg border border-green-800 bg-green-950/40 px-4 py-3 text-sm text-green-300"></div>
+    <div id="msg-err" class="hidden mb-4 rounded-lg border border-red-800 bg-red-950/40 px-4 py-3 text-sm text-red-300"></div>
+
+    <!-- Conta -->
+    <div class="card p-5 mb-4">
+      <h2 class="text-sm font-semibold text-green-400 mb-4">Conta</h2>
+      <div class="flex justify-between items-center">
+        <span class="text-xs text-[#4b7a4b]">Email</span>
+        <span class="text-sm text-green-200">{{ user.email }}</span>
+      </div>
+      <p class="text-xs text-[#4b7a4b] mt-3">Versão de demonstração — dados fictícios.</p>
+    </div>
+
+    <div class="card p-5 mb-4">
+      <h2 class="text-sm font-semibold text-green-400 mb-4">Informações pessoais</h2>
+      <form id="profileForm" class="space-y-4">
+        <div>
+          <label class="block text-xs text-[#8aaa8a] mb-1.5">Nome</label>
+          <input class="input" type="text" id="name" value="{{ user.name or '' }}" placeholder="Seu nome">
+        </div>
+        <button class="btn-primary" type="submit">Salvar alterações</button>
+      </form>
+    </div>
+
+    <div class="card p-5 mb-4">
+      <h2 class="text-sm font-semibold text-green-400 mb-4">Alterar senha</h2>
+      <form id="pwForm" class="space-y-3">
+        <input class="input" type="password" id="pw-current" placeholder="Senha atual" autocomplete="current-password">
+        <input class="input" type="password" id="pw-new" placeholder="Nova senha (mín. 8 caracteres)" autocomplete="new-password">
+        <input class="input" type="password" id="pw-confirm" placeholder="Confirmar nova senha" autocomplete="new-password">
+        <button class="btn-primary" type="submit">Alterar senha</button>
+      </form>
+    </div>
+
+    <!-- Propriedades -->
+        <div class="card p-5 mb-4">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-sm font-semibold text-green-400">Propriedades</h2>
+          <p class="text-xs text-[#4b7a4b] mt-0.5">Multi-propriedade</p>
+        </div>
+        <button onclick="showPropertyForm()" class="btn-ghost text-xs px-3 py-1.5">+ Nova</button>
+      </div>
+
+      <div id="property-form" class="hidden section mb-4">
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <input class="input" type="text" id="property-name" placeholder="Nome da propriedade">
+          <input class="input" type="number" step="0.1" id="property-ha" placeholder="Área (ha)">
+          <input class="input" type="text" id="property-state" placeholder="UF" maxlength="2">
+          <input class="input" type="text" id="property-city" placeholder="Cidade">
+        </div>
+        <button onclick="addProperty()" class="btn-primary text-sm py-2">Adicionar propriedade</button>
+      </div>
+
+      {% if properties %}
+      <div class="space-y-2">
+        {% for p in properties %}
+        <div class="flex items-center justify-between px-3 py-2.5 rounded-lg border border-[#1a2e1a]">
+          <div>
+            <p class="text-sm text-green-200">{{ p.name }}</p>
+            <p class="text-xs text-[#4b7a4b]">
+              {% if p.total_ha %}{{ p.total_ha }} ha{% endif %}
+              {% if p.city %}· {{ p.city }}{% if p.state %}/{{ p.state }}{% endif %}{% endif %}
+            </p>
+          </div>
+          <button onclick="removeProperty({{ p.id }})" class="btn-danger">Remover</button>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+        <p class="text-xs text-[#2d4a2d] text-center py-4">Nenhuma propriedade cadastrada.</p>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <script>
+    function showMsg(kind, text) {
+      const ok = document.getElementById('msg-ok'), err = document.getElementById('msg-err');
+      ok.classList.add('hidden'); err.classList.add('hidden');
+      const el = kind === 'ok' ? ok : err;
+      el.textContent = text; el.classList.remove('hidden');
+    }
+
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const resp = await csrfFetch('/api/profile', {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ name: document.getElementById('name').value }),
+      });
+      showMsg(resp.ok ? 'ok' : 'err', resp.ok ? 'Perfil atualizado.' : 'Erro ao salvar.');
+    });
+
+    document.getElementById('pwForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const resp = await csrfFetch('/api/profile/password', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          current_password: document.getElementById('pw-current').value,
+          new_password: document.getElementById('pw-new').value,
+          confirm_password: document.getElementById('pw-confirm').value,
+        }),
+      });
+      const data = await resp.json();
+      if (resp.ok && data.ok) { showMsg('ok', 'Senha alterada.'); e.target.reset(); }
+      else showMsg('err', data.detail || 'Erro ao alterar senha.');
+    });
+
+    // Propriedades
+    function showPropertyForm() {
+      document.getElementById('property-form').classList.toggle('hidden');
+    }
+
+    async function addProperty() {
+      const name = document.getElementById('property-name').value.trim();
+      if (!name) return showMsg('err', 'Digite o nome da propriedade.');
+      const resp = await csrfFetch('/api/properties/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          name,
+          total_ha: parseFloat(document.getElementById('property-ha').value) || null,
+          state: document.getElementById('property-state').value.trim() || null,
+          city: document.getElementById('property-city').value.trim() || null,
+        }),
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        showMsg('ok', 'Propriedade adicionada.');
+        setTimeout(() => location.reload(), 800);
+      } else {
+        showMsg('err', data.detail || 'Erro ao adicionar propriedade.');
+      }
+    }
+
+    async function removeProperty(id) {
+      if (!confirm('Remover esta propriedade?')) return;
+      const resp = await csrfFetch(`/api/properties/${id}`, { method: 'DELETE' });
+      if (resp.ok) {
+        showMsg('ok', 'Propriedade removida.');
+        setTimeout(() => location.reload(), 800);
+      } else {
+        showMsg('err', 'Erro ao remover propriedade.');
+      }
+    }
+  </script>
+</body>
+</html>

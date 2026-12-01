@@ -1,0 +1,40 @@
+# Segredos e ambiente
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Bancos, dumps e uploads
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+*.sql
+*.dump
+
+# Backups e pacotes
+*.tar
+*.tar.gz
+*.zip
+*.7z
+backups/
+
+# Python / ambiente
+__pycache__/
+*.pyc
+venv/
+.venv/
+.pytest_cache/
+
+# Editor / SO / ferramentas locais
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
+.claude-flow/
+.obsidian/
