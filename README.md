@@ -107,3 +107,7 @@ Na primeira execução o banco é criado em `data/agroboard.db` com os dados fic
 © 2026 Bernardo Giongo. Todos os direitos reservados.
 
 O código está público apenas para avaliação e portfólio. Não há permissão de uso, cópia, modificação ou redistribuição sem autorização do autor.
+
+## Como este projeto foi feito
+
+A ideia, as regras do negócio e as decisões de produto são minhas, a partir da minha formação de técnico agrícola. Usei o Claude como assistente de programação para escrever e revisar boa parte do código, e entendo e mantenho cada parte dele.
